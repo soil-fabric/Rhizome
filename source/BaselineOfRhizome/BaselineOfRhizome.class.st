@@ -103,7 +103,7 @@ BaselineOfRhizome >> soil: spec [
 
 	spec baseline: 'Soil' with: [ 
 		spec 
-			repository: 'github://ApptiveGrid/Soil:da62ec60baee019430619f401d6bb0bea91e8122/src' ]
+			repository: 'github://ApptiveGrid/Soil:343868a15c4a1cf92a76db46f0bc0d9bf41972ea/src' ]
 ]
 
 { #category : 'baselines' }
