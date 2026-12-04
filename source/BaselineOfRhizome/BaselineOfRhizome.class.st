@@ -40,6 +40,9 @@ BaselineOfRhizome >> baseline: spec [
 				the image. The tests have a group of their own now, and its name says so."
 				group: 'Discovery' with: #('Rhizome-Core' 'Rhizome-Discovery');
 				group: 'DiscoveryTests' with: #('Discovery' 'Rhizome-Discovery-Tests');
+				"The placement an image can compute without running Rhizome: the model
+				and rendezvous hashing, with murmur3 and nothing else - no Soil, no Zinc."
+				group: 'Placement' with: #('Rhizome-Core' 'Rhizome-Placement');
 				group: 'All' with: #('Rhizome-Core' 'Rhizome-Placement' 'Rhizome-Soil' 'Rhizome-Endpoints'
 					'Rhizome-Discovery' 'Rhizome-Discovery-Tests' 'Rhizome-Simulator' 'Rhizome-Tests') ]
 ]
