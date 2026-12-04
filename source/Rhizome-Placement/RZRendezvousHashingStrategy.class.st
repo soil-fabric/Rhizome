@@ -1,8 +1,16 @@
+"
+Rendezvous (highest random weight) hashing over the host names of a cluster.
+
+Every host gets a score for a key, the host with the highest score wins, the next one is second, and so on. Taking a host away only moves the keys that host won; the order of the others stays.
+
+The ranking is total: equal scores are ordered by host name, ascending, and the order of the input list does not matter. The score itself is murmur3 (seed 0) of name , key - changing it reassigns every key.
+"
 Class {
 	#name : 'RZRendezvousHashingStrategy',
 	#superclass : 'Object',
 	#instVars : [
-		'cluster'
+		'cluster',
+		'replicationFactor'
 	],
 	#category : 'Rhizome-Placement',
 	#package : 'Rhizome-Placement'
@@ -13,23 +21,53 @@ RZRendezvousHashingStrategy >> cluster: aRZCluster [
 	cluster := aRZCluster 
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'placement' }
 RZRendezvousHashingStrategy >> hostNameForKey: aString [ 
-	| names hashes |
-	names := cluster hostNames.
-	hashes := names collect: [ :name | 
-		(NCHMurmur3 withSeed: 0) 
-			hash: (name,aString) asByteArray ].
-	^ names at: (hashes indexOf: hashes sorted last)
+	^ (self rankedHostNamesForKey: aString) first
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'placement' }
 RZRendezvousHashingStrategy >> hostNamesForKey: aString [ 
-	| names hashes |
-	names := cluster hostNames.
-	hashes := names collect: [ :name | 
-		(NCHMurmur3 withSeed: 0) 
-			hash: (name,aString) asByteArray ].
-	^ (hashes sorted reverse first: 3) collect: [ :hash |
-		 names at: (hashes indexOf: hash) ] 
+	| ranked |
+	ranked := self rankedHostNamesForKey: aString.
+	^ ranked first: (self replicationFactor min: ranked size)
+]
+
+{ #category : 'initialization' }
+RZRendezvousHashingStrategy >> initialize [ 
+	super initialize.
+	replicationFactor := 3
+]
+
+{ #category : 'placement' }
+RZRendezvousHashingStrategy >> rankHostNames: aCollection forKey: aString [ 
+	"All names, best score first; equal scores by name ascending. Needs no cluster."
+	| scored |
+	scored := aCollection collect: [ :name | 
+		name -> (self scoreOf: name forKey: aString) ].
+	^ (scored asArray sort: [ :a :b | 
+		a value = b value
+			ifTrue: [ a key <= b key ]
+			ifFalse: [ a value > b value ] ]) collect: #key
+]
+
+{ #category : 'placement' }
+RZRendezvousHashingStrategy >> rankedHostNamesForKey: aString [ 
+	^ self rankHostNames: cluster hostNames forKey: aString
+]
+
+{ #category : 'accessing' }
+RZRendezvousHashingStrategy >> replicationFactor [ 
+	^ replicationFactor
+]
+
+{ #category : 'accessing' }
+RZRendezvousHashingStrategy >> replicationFactor: anInteger [ 
+	replicationFactor := anInteger
+]
+
+{ #category : 'placement' }
+RZRendezvousHashingStrategy >> scoreOf: aHostName forKey: aString [ 
+	^ (NCHMurmur3 withSeed: 0) 
+		hash: (aHostName , aString) asByteArray
 ]
