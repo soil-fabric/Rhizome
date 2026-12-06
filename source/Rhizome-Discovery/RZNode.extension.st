@@ -19,6 +19,31 @@ RZNode >> announceServices [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode >> busy: anInteger [
+	"Say how busy this image is, as a whole number from 0 (idle) to 10 (saturated).
+	Working the number out is not Rhizome's business; this only carries it.
+
+	Under a key of its own, not folded into #openDatabasesKey: a gossip state has its
+	own version, so a partial delta carries only the value that moved. A load that
+	changes every few seconds then does not drag the open-databases map along.
+
+	Saying the same value again is silent, for the reason #hasOpenDatabases: gives -
+	the caller measures on a timer and mostly the number has not moved. Unlike that
+	one there is no copy of the last value on the node (Rhizome-Core names nothing
+	from Gossip, and a busy value is not part of its model), so the comparison is
+	against what is already published."
+
+	| published |
+	(anInteger isInteger and: [ anInteger between: 0 and: 10 ]) ifFalse: [
+		^ self error: 'busy is a whole number from 0 to 10, not ' , anInteger printString ].
+	published := gossiper localEndpointState allStates applicationStates
+		             at: self class busyKey
+		             ifAbsent: [ nil ].
+	(published notNil and: [ published value = anInteger ]) ifTrue: [ ^ self ].
+	gossiper stateAt: self class busyKey put: anInteger
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> hasOpenDatabases: aDictionaryOfIdsAndRoles [
 	"Say which databases this image currently holds open and in which role - all of
 	them, every time, not what changed.
@@ -132,6 +157,14 @@ RZNode >> startGossiping [
 { #category : '*Rhizome-Discovery' }
 RZNode >> stopGossiping [
 	gossiper ifNotNil: [ gossiper stop ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> busyKey [
+	"The key a node publishes how busy it is under. Beside #openDatabasesKey and for
+	the same reason; a key of its own so that it has its own version."
+
+	^ 'busy'
 ]
 
 { #category : '*Rhizome-Discovery' }

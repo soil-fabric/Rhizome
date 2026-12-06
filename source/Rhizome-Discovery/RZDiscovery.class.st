@@ -66,6 +66,27 @@ RZDiscovery class >> seedsFrom: aString [
 ]
 
 { #category : 'accessing' }
+RZDiscovery >> busyOf: aGossipEndpoint [
+	"How busy that member says it is, a whole number from 0 to 10, or nil while it
+	has said nothing - never heard from, or an image that does not publish it yet.
+	What nil stands for is the caller's choice; a neutral middle value is a default
+	for whoever picks among members, not something discovery knows."
+
+	^ self busyOf: aGossipEndpoint ifAbsent: [ nil ]
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> busyOf: aGossipEndpoint ifAbsent: aBlock [
+	| state |
+	state := gossiper endpoints
+		         endpointStateAt: aGossipEndpoint
+		         ifAbsent: [ ^ aBlock value ].
+	^ (state allStates applicationStates
+		   at: RZNode busyKey
+		   ifAbsent: [ ^ aBlock value ]) value
+]
+
+{ #category : 'accessing' }
 RZDiscovery >> endpointOfService: aServiceName on: aGossipEndpoint [
 	"Where that member serves that service - 'address:port' as it published it - or
 	nil when it does not, or when nothing has been heard from it at all.
