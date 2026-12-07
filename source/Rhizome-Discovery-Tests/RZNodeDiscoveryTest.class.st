@@ -87,18 +87,22 @@ RZNodeDiscoveryTest >> testBusyMustBeAWholeNumberFromZeroToTen [
 ]
 
 { #category : 'tests' }
-RZNodeDiscoveryTest >> testBusyOfAMemberThatSaidNothingIsNil [
-	"The default is the caller's to pick, not Rhizome's."
+RZNodeDiscoveryTest >> testBusyOfAMemberThatSaidNothingIsInTheMiddle [
+	"Neither preferred nor avoided. Whoever has to tell it from a value asks with
+	#busyOf:ifAbsent:."
 
-	self assert: (node discovery busyOf: node gossipEndpoint) isNil.
+	self assert: (node discovery busyOf: node gossipEndpoint) equals: 5.
 	self
-		assert: (node discovery busyOf: node gossipEndpoint ifAbsent: [ 5 ])
+		assert: (node discovery busyOf: node gossipEndpoint ifAbsent: [ nil ])
+		equals: nil.
+	self
+		assert: (node discovery busyOf: (GossipEndpoint address: #[ 10 9 9 9 ] port: 1))
 		equals: 5.
 	self
 		assert: (node discovery
 				 busyOf: (GossipEndpoint address: #[ 10 9 9 9 ] port: 1)
-				 ifAbsent: [ 5 ])
-		equals: 5
+				 ifAbsent: [ 7 ])
+		equals: 7
 ]
 
 { #category : 'tests' }

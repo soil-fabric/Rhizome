@@ -87,6 +87,41 @@ RZDiscoveryTest >> testAnUnknownMemberOffersNothing [
 ]
 
 { #category : 'tests' }
+RZDiscoveryTest >> testCandidatesAreTheFreshMembersOnThatMachineWithTheirBusyValues [
+
+	| near stale silent elsewhere |
+	near := self otherOn: 9002.
+	stale := self otherOn: 9003.
+	silent := self otherOn: 9004. "no value published"
+	elsewhere := self otherOn: 9005.
+	{ near. stale. silent. elsewhere } do: [ :each |
+		self member: each offers: 'apptive-base'.
+		(gossiper endpoints endpointStateAt: each) seenAt: gossiper clock now ].
+	(gossiper endpoints endpointStateAt: stale) seenAt: gossiper clock now - 40 seconds.
+	(gossiper endpoints endpointStateAt: near)
+		applicationStateAt: RZNode busyKey put: 2.
+	(gossiper endpoints endpointStateAt: elsewhere)
+		applicationStateAt: (RZNode serviceKeyFor: 'apptive-base')
+		put: '10.10.0.2:3601'.
+	self
+		assert: (discovery
+				 candidatesServing: 'apptive-base'
+				 onHost: '10.10.0.1'
+				 within: 30 seconds) asSet
+		equals: { '10.10.0.1:3601' -> 2. '10.10.0.1:3601' -> 5 } asSet.
+	self
+		assert: (discovery
+				 candidatesServing: 'apptive-base'
+				 onHost: '10.10.0.2'
+				 within: 30 seconds)
+		equals: { '10.10.0.2:3601' -> 5 }.
+	self assertEmpty: (discovery
+			 candidatesServing: 'other'
+			 onHost: '10.10.0.1'
+			 within: 30 seconds)
+]
+
+{ #category : 'tests' }
 RZDiscoveryTest >> testKnowsItsOwnEndpointAsAMember [
 	self assert: (discovery includesMember: discovery localMember).
 	self assert: discovery size equals: 1

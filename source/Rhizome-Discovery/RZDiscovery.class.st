@@ -15,6 +15,15 @@ Class {
 	#package : 'Rhizome-Discovery'
 }
 
+{ #category : 'accessing' }
+RZDiscovery class >> busyUnknown [
+	"What a member that has said nothing counts as: the middle of 0 to 10, so that
+	it is neither preferred nor avoided. Every image that does not publish a value
+	yet is one, and so is every member not heard from."
+
+	^ 5
+]
+
 { #category : 'instance creation' }
 RZDiscovery class >> hostAndPortFrom: aString [
 	"A published service endpoint, split the way a caller needs it: 'host' -> port.
@@ -67,12 +76,11 @@ RZDiscovery class >> seedsFrom: aString [
 
 { #category : 'accessing' }
 RZDiscovery >> busyOf: aGossipEndpoint [
-	"How busy that member says it is, a whole number from 0 to 10, or nil while it
-	has said nothing - never heard from, or an image that does not publish it yet.
-	What nil stands for is the caller's choice; a neutral middle value is a default
-	for whoever picks among members, not something discovery knows."
+	"How busy that member says it is, a whole number from 0 to 10; #busyUnknown for
+	a member that has said nothing - never heard from, or an image that does not
+	publish it yet. Whoever needs to tell those apart asks #busyOf:ifAbsent:."
 
-	^ self busyOf: aGossipEndpoint ifAbsent: [ nil ]
+	^ self busyOf: aGossipEndpoint ifAbsent: [ self class busyUnknown ]
 ]
 
 { #category : 'accessing' }
@@ -84,6 +92,31 @@ RZDiscovery >> busyOf: aGossipEndpoint ifAbsent: aBlock [
 	^ (state allStates applicationStates
 		   at: RZNode busyKey
 		   ifAbsent: [ ^ aBlock value ]) value
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> candidatesServing: aServiceName onHost: aHostName within: aDuration [
+	"Where the members that serve that service on that machine can be reached, each
+	with how busy that member says it is: an array of 'address:port' -> 0 to 10, a
+	member without a value at #busyUnknown. The machine is told apart by the host
+	part of the endpoint the member published for the service; a member is not asked
+	which machine it is on.
+
+	Only members heard of within that time count. Without a failure detector a
+	member that is gone stays in the table for good, and the time since #lastSeen: is
+	what keeps it out. Empty while nothing qualifies - also during the first seconds
+	of an image's life."
+
+	| now |
+	now := gossiper clock now.
+	^ ((self membersOffering: aServiceName) asArray
+		  select: [ :each |
+			  (self lastSeen: each)
+				  ifNil: [ false ]
+				  ifNotNil: [ :seen | now - seen <= aDuration ] ]
+		  thenCollect: [ :each |
+			  (self endpointOfService: aServiceName on: each) -> (self busyOf: each) ])
+		  select: [ :each | (self hostOfEndpoint: each key) = aHostName ]
 ]
 
 { #category : 'accessing' }
@@ -160,6 +193,13 @@ RZDiscovery >> gossiper [
 { #category : 'accessing' }
 RZDiscovery >> gossiper: aGossiper [
 	gossiper := aGossiper
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> hostOfEndpoint: aString [
+	"The machine part of a published 'host:port', or of a bare host."
+
+	^ ($: split: aString) first trimBoth
 ]
 
 { #category : 'testing' }
