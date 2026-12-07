@@ -137,9 +137,10 @@ RZBusyMeter >> value [
 
 { #category : 'accessing' }
 RZBusyMeter >> valueOf: aName [
-	"What that source made of the last window, 0 to 10, or nil when it dropped out
-	of it, has not been through one, or is not a source here."
+	"What that source made of the last window, 0 to 10 as a Float - never a
+	Fraction, which is not a number a metrics page can print - or nil when it
+	dropped out of it, has not been through one, or is not a source here."
 
 	^ (sources detect: [ :each | each name = aName ] ifNone: [ ^ nil ]) share
-		  ifNotNil: [ :share | share * 10 ]
+		  ifNotNil: [ :share | (share * 10) asFloat ]
 ]

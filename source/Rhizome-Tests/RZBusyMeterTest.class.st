@@ -70,6 +70,37 @@ RZBusyMeterTest >> testAGrowthOfNoIdleOnAnIdleCounterIsFullLoad [
 ]
 
 { #category : 'tests' }
+RZBusyMeterTest >> testAPartIsAFloatAndNeverAFraction [
+	"Readings that do not come out even: the exact share is a Fraction, and a
+	Fraction printed on a metrics page is not a number."
+
+	meter level: #databases read: [ 2694790 ] limit: [ 10007071 ].
+	self closeWindowWithDatabases: 0.
+	self assert: (meter valueOf: #databases) isFloat.
+	self assert: ((meter valueOf: #databases) closeTo: 2694790 / 10007071 * 10).
+	self assert: (meter valueOf: #cpu) isFloat.
+	self assert: meter value isInteger
+]
+
+{ #category : 'tests' }
+RZBusyMeterTest >> testARateThatLostItsReadingStartsOverAfterwards [
+	"A counter that answered nil has no reading to grow from in the next window: it
+	drops out of that one as well, instead of growing from nothing."
+
+	| available |
+	available := true.
+	meter rate: #requests read: [ available ifTrue: [ requests ] ] limit: [ 100 ].
+	available := false.
+	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 0.
+	self assert: (meter valueOf: #requests) isNil.
+	available := true.
+	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 900.
+	self assert: (meter valueOf: #requests) isNil.
+	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 500.
+	self assert: (meter valueOf: #requests) equals: 5
+]
+
+{ #category : 'tests' }
 RZBusyMeterTest >> testARateThatLostItsReadingStartsOverAfterwards [
 	"A counter that answered nil has no reading to grow from in the next window: it
 	drops out of that one as well, instead of growing from nothing."
@@ -98,24 +129,6 @@ RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
 		equals: 0.
 	self assert: (meter valueOf: #databases) isNil.
 	self assert: (meter valueOf: #requests) equals: 0
-]
-
-{ #category : 'tests' }
-RZBusyMeterTest >> testARateThatLostItsReadingStartsOverAfterwards [
-	"A counter that answered nil has no reading to grow from in the next window: it
-	drops out of that one as well, instead of growing from nothing."
-
-	| available |
-	available := true.
-	meter rate: #requests read: [ available ifTrue: [ requests ] ] limit: [ 100 ].
-	available := false.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 0.
-	self assert: (meter valueOf: #requests) isNil.
-	available := true.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 900.
-	self assert: (meter valueOf: #requests) isNil.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 500.
-	self assert: (meter valueOf: #requests) equals: 5
 ]
 
 { #category : 'tests' }
