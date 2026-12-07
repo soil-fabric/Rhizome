@@ -59,6 +59,57 @@ RZNodeDiscoveryTest >> testAnnouncesNothingBesidesItsServices [
 ]
 
 { #category : 'tests' }
+RZNodeDiscoveryTest >> testBusyIsPublishedUnderAKeyOfItsOwn [
+	"Its own key, so that a partial delta carries the load and not the databases."
+
+	| openVersion |
+	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #primary }).
+	openVersion := (gossiper localEndpointState applicationStateAt: RZNode openDatabasesKey) version.
+	node busy: 7.
+	self assert: (gossiper stateAt: RZNode busyKey) equals: 7.
+	self
+		assert: (gossiper localEndpointState applicationStateAt: RZNode openDatabasesKey) version
+		equals: openVersion.
+	self
+		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		equals: openVersion + 1
+]
+
+{ #category : 'tests' }
+RZNodeDiscoveryTest >> testBusyMustBeAWholeNumberFromZeroToTen [
+	self should: [ node busy: 11 ] raise: Error.
+	self should: [ node busy: -1 ] raise: Error.
+	self should: [ node busy: 3.5 ] raise: Error.
+	self should: [ node busy: nil ] raise: Error.
+	node busy: 0.
+	node busy: 10.
+	self assert: (node discovery busyOf: node gossipEndpoint) equals: 10
+]
+
+{ #category : 'tests' }
+RZNodeDiscoveryTest >> testBusyOfAMemberThatSaidNothingIsNil [
+	"The default is the caller's to pick, not Rhizome's."
+
+	self assert: (node discovery busyOf: node gossipEndpoint) isNil.
+	self
+		assert: (node discovery busyOf: node gossipEndpoint ifAbsent: [ 5 ])
+		equals: 5.
+	self
+		assert: (node discovery
+				 busyOf: (GossipEndpoint address: #[ 10 9 9 9 ] port: 1)
+				 ifAbsent: [ 5 ])
+		equals: 5
+]
+
+{ #category : 'tests' }
+RZNodeDiscoveryTest >> testBusyReadsBackWhatTheNodePublished [
+	node busy: 3.
+	self assert: (node discovery busyOf: node gossipEndpoint) equals: 3.
+	node busy: 8.
+	self assert: (node discovery busyOf: node gossipEndpoint) equals: 8
+]
+
+{ #category : 'tests' }
 RZNodeDiscoveryTest >> testDiscoverySeesTheSameMembers [
 	self assert: (node discovery includesMember: node gossipEndpoint)
 ]
@@ -197,6 +248,21 @@ RZNodeDiscoveryTest >> testAPromotionIsOneChange [
 	self
 		assert: (node discovery roleOf: 'aaa' on: node gossipEndpoint)
 		equals: #primary
+]
+
+{ #category : 'tests' }
+RZNodeDiscoveryTest >> testSayingTheSameBusyTwiceMovesNothing [
+	| version |
+	node busy: 4.
+	version := (gossiper localEndpointState applicationStateAt: RZNode busyKey) version.
+	node busy: 4.
+	self
+		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		equals: version.
+	node busy: 5.
+	self
+		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		equals: version + 1
 ]
 
 { #category : 'tests' }
