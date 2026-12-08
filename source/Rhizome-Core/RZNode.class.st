@@ -6,6 +6,7 @@ Class {
 		'host',
 		'services',
 		'openDatabases',
+		'databaseKeeper',
 		'gossiper'
 	],
 	#category : 'Rhizome-Core-Objects',
@@ -58,10 +59,35 @@ RZNode >> cluster [
 	^ host cluster 
 ]
 
+{ #category : 'accessing' }
+RZNode >> databaseKeeper [
+	^ databaseKeeper
+]
+
+{ #category : 'accessing' }
+RZNode >> databaseKeeper: anObject [
+	"Whatever manages the databases of this image and answers #hasOpenDatabase:,
+	or nil. The node manages none itself; it is handed the one that does."
+
+	databaseKeeper := anObject
+]
+
 { #category : 'as yet unclassified' }
 RZNode >> handlesKey: aString [ 
 	^ (host resolveHostForKey: aString) == host
 		and: [ (host resolveNodeForKey: aString) == self ]
+]
+
+{ #category : 'testing' }
+RZNode >> hasOpenDatabase: aDatabaseId [
+	"Asked of the one that really holds the databases, not of #openDatabases: that
+	is what is published through gossip, entered after a database was opened, and
+	so it lags behind. A decision about this image is taken where the databases
+	are. Without a keeper nothing is known to be open."
+
+	^ databaseKeeper
+		  ifNil: [ false ]
+		  ifNotNil: [ :keeper | keeper hasOpenDatabase: aDatabaseId ]
 ]
 
 { #category : 'accessing' }
