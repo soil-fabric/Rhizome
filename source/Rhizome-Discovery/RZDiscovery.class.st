@@ -137,8 +137,7 @@ RZDiscovery >> membersWithDatabaseOpen: anId [
 	whatever role. Which role each of them plays is #roleOf:on:.
 
 	A hint, and deliberately not more. Where a database *belongs* is not answered
-	here - rendezvous hashing gives the candidates and the ownership record gives
-	the truth, and that stays the only authority.
+	here - rendezvous hashing ranks the hosts, and the rank is what decides.
 
 	*Several answers are normal, and they do not say who may write.* In replication
 	mode a database is open on several images and full - primary - on exactly one;
