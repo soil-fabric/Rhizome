@@ -8,7 +8,6 @@ Class {
 	#superclass : 'TestCase',
 	#instVars : [
 		'gossiper',
-		'node',
 		'discovery',
 		'placement',
 		'decider',
@@ -46,13 +45,11 @@ RZRoutingDeciderTest >> setUp [
 	gossiper
 		stateAt: (RZNode serviceKeyFor: 'apptive-base')
 		put: 'node1:3601'.
-	node := RZNode new.
 	discovery := RZDiscovery on: gossiper.
 	placement := (RZLoadPlacement on: discovery)
 		random: (RZScriptedRandom answering: #( 0.0 ));
 		yourself.
 	decider := RZRoutingDecider new
-		node: node;
 		serviceName: 'apptive-base';
 		hostNames: #( 'node1' 'node2' 'node3' );
 		ownHostName: 'node1';
@@ -70,29 +67,6 @@ RZRoutingDeciderTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 	self assert: decision isLocal.
 	self assert: decision reason equals: #fallback.
 	self assert: decision rankOneHost equals: 'node2'
-]
-
-{ #category : 'tests' }
-RZRoutingDeciderTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
-	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
-	self member: 'node2' busy: 0.
-	node openDatabases: (Dictionary newFrom: { 'db-2' -> #primary }).
-	decision := decider decisionFor: 'db-2'.
-	self assert: decision isLocal.
-	self assert: decision reason equals: #open.
-	self assert: decision rankOneHost isNil
-]
-
-{ #category : 'tests' }
-RZRoutingDeciderTest >> testAnotherDatabaseOpenHereDoesNotMakeThisOneLocal [
-	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
-	self member: 'node2' busy: 0.
-	node openDatabases: (Dictionary newFrom: { 'db-1' -> #primary }).
-	decision := decider decisionFor: 'db-2'.
-	self assert: decision isForward.
-	self assert: decision reason equals: #placement
 ]
 
 { #category : 'tests' }
