@@ -1,62 +1,112 @@
+"
+The answer to 'where does database X go?': handle it here, hand it to an image at an endpoint, or ask again later.
+
+- #local: open it in this image (or it is open here already).
+- #forward: hand the request to the image at #endpoint, an 'address:port' string - what discovery publishes for the service.
+- #retry: nobody can take it right now. Nothing in this stage answers it yet: while all databases are on a shared disk any image can open one, so a machine nobody was heard of on falls back to #local (reason #fallback). With separate disks the same case becomes #retry, because no other image can open the database.
+
+The reason says why, in the caller's vocabulary for texts and counters: #open (already open here), #unplaced (no host list or own host name, so nothing is placed), #placement (the rank-1 host decides), #load (the rank-1 host is this machine and a clearly lighter image beside this one takes the request), #fallback (the rank-1 machine has no image known).
+
+#rankOneHost is the machine the database belongs on, nil where that was not worked out (#open, #unplaced). #busy is the busy value the chosen image published, set with every #forward.
+"
 Class {
 	#name : 'RZRoutingDecision',
 	#superclass : 'Object',
 	#instVars : [
 		'kind',
-		'targetNode'
+		'endpoint',
+		'reason',
+		'rankOneHost',
+		'busy'
 	],
 	#category : 'Rhizome-Core',
 	#package : 'Rhizome-Core'
 }
 
-{ #category : 'as yet unclassified' }
-RZRoutingDecision class >> forward: anImage [
-	^ self new kind: #forward; targetNode: anImage; yourself
+{ #category : 'instance creation' }
+RZRoutingDecision class >> forward: anEndpointString [
+	^ self new kind: #forward; endpoint: anEndpointString; yourself
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'instance creation' }
 RZRoutingDecision class >> local [
 	^ self new kind: #local; yourself
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'instance creation' }
 RZRoutingDecision class >> retry [
 	^ self new kind: #retry; yourself
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'accessing' }
+RZRoutingDecision >> busy [
+	^ busy
+]
+
+{ #category : 'accessing' }
+RZRoutingDecision >> busy: aNumber [
+	busy := aNumber
+]
+
+{ #category : 'accessing' }
+RZRoutingDecision >> endpoint [
+	^ endpoint
+]
+
+{ #category : 'accessing' }
+RZRoutingDecision >> endpoint: anEndpointString [
+	endpoint := anEndpointString
+]
+
+{ #category : 'testing' }
 RZRoutingDecision >> isForward [
 	^ kind = #forward
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'testing' }
 RZRoutingDecision >> isLocal [
 	^ kind = #local
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'testing' }
 RZRoutingDecision >> isRetry [
 	^ kind = #retry
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'accessing' }
+RZRoutingDecision >> kind [
+	^ kind
+]
+
+{ #category : 'accessing' }
 RZRoutingDecision >> kind: aSymbol [
 	kind := aSymbol
 ]
 
-{ #category : 'as yet unclassified' }
+{ #category : 'printing' }
 RZRoutingDecision >> printOn: aStream [
 	aStream << 'RZRoutingDecision(' << kind printString.
-	targetNode ifNotNil: [ aStream << ' -> ' << targetNode printString ].
+	endpoint ifNotNil: [ aStream << ' -> ' << endpoint printString ].
+	reason ifNotNil: [ aStream << ', ' << reason printString ].
 	aStream << ')'
 ]
 
-{ #category : 'as yet unclassified' }
-RZRoutingDecision >> targetNode [
-	^ targetNode
+{ #category : 'accessing' }
+RZRoutingDecision >> rankOneHost [
+	^ rankOneHost
 ]
 
-{ #category : 'as yet unclassified' }
-RZRoutingDecision >> targetNode: anImage [
-	targetNode := anImage
+{ #category : 'accessing' }
+RZRoutingDecision >> rankOneHost: aHostName [
+	rankOneHost := aHostName
+]
+
+{ #category : 'accessing' }
+RZRoutingDecision >> reason [
+	^ reason
+]
+
+{ #category : 'accessing' }
+RZRoutingDecision >> reason: aSymbol [
+	reason := aSymbol
 ]

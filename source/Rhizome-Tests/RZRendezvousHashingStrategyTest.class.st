@@ -29,6 +29,30 @@ RZRendezvousHashingStrategyTest >> testAllHostsAreRankedOnceEach [
 ]
 
 { #category : 'tests' }
+RZRendezvousHashingStrategyTest >> testExplicitFactorIsTakenFromTheArgumentNotTheStrategy [
+	| strategy ranked |
+	strategy := (self clusterNamed: self names) placementStrategy.
+	ranked := strategy rankedHostNamesForKey: 'db-1'.
+	self assert: (strategy hostNamesForKey: 'db-1' replicationFactor: 1) equals: (ranked first: 1).
+	self assert: (strategy hostNamesForKey: 'db-1' replicationFactor: 2) equals: (ranked first: 2).
+	self assert: (strategy hostNamesForKey: 'db-1' replicationFactor: 3) equals: (ranked first: 3).
+	self assert: (strategy hostNamesForKey: 'db-1' replicationFactor: 99) equals: ranked.
+	self assert: strategy replicationFactor equals: 3.
+	self assert: (strategy hostNamesForKey: 'db-1') equals: (ranked first: 3)
+]
+
+{ #category : 'tests' }
+RZRendezvousHashingStrategyTest >> testFactorIsPrefixStable [
+	| strategy |
+	strategy := (self clusterNamed: self names) placementStrategy.
+	#( 'db-1' 'db-2' 'db-3' 'db-4' ) do: [ :key |
+		1 to: self names size - 1 do: [ :n |
+			self
+				assert: (strategy hostNamesForKey: key replicationFactor: n + 1) allButLast
+				equals: (strategy hostNamesForKey: key replicationFactor: n) ] ]
+]
+
+{ #category : 'tests' }
 RZRendezvousHashingStrategyTest >> testFactorLimitsHostNamesAndNeverExceedsHosts [
 	| strategy |
 	strategy := (self clusterNamed: self names) placementStrategy.
@@ -83,6 +107,31 @@ RZRendezvousHashingStrategyTest >> testRemovingALoserKeepsTheWinner [
 		self
 			assert: (strategy rankHostNames: rest forKey: key) first
 			equals: ranked first ]
+]
+
+{ #category : 'tests' }
+RZRendezvousHashingStrategyTest >> testRoleIsNilBeyondTheFactorAndForAHostNotInTheList [
+	| strategy ranked |
+	strategy := RZRendezvousHashingStrategy new.
+	ranked := strategy rankHostNames: self names forKey: 'db-1'.
+	self assert: (strategy roleOf: ranked third forKey: 'db-1' among: self names replicationFactor: 2) isNil.
+	self assert: (strategy roleOf: ranked second forKey: 'db-1' among: self names replicationFactor: 1) isNil.
+	self assert: (strategy roleOf: ranked fourth forKey: 'db-1' among: self names replicationFactor: 9) isNil.
+	self assert: (strategy roleOf: ranked fifth forKey: 'db-1' among: self names replicationFactor: 9) isNil.
+	self assert: (strategy roleOf: 'host-z' forKey: 'db-1' among: self names replicationFactor: 9) isNil.
+	self assert: (strategy roleOf: ranked first forKey: 'db-1' among: self names replicationFactor: 0) isNil
+]
+
+{ #category : 'tests' }
+RZRendezvousHashingStrategyTest >> testRoleOfAHostIsItsRankWithoutACluster [
+	| strategy ranked |
+	strategy := RZRendezvousHashingStrategy new.
+	ranked := strategy rankHostNames: self names forKey: 'db-1'.
+	self assert: (strategy roleOf: ranked first forKey: 'db-1' among: self names replicationFactor: 3) equals: #primary.
+	self assert: (strategy roleOf: ranked second forKey: 'db-1' among: self names replicationFactor: 3) equals: #secondary.
+	self assert: (strategy roleOf: ranked third forKey: 'db-1' among: self names replicationFactor: 3) equals: #tertiary.
+	self assert: (strategy roleOf: ranked third forKey: 'db-1' among: self names replicationFactor: 9) equals: #tertiary.
+	self assert: (strategy roleOf: ranked first forKey: 'db-1' among: self names replicationFactor: 1) equals: #primary
 ]
 
 { #category : 'tests' }
