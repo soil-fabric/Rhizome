@@ -1,0 +1,135 @@
+"
+Answers 'where does database X go?' with an RZRoutingDecision. One question, one answer; carrying it out - opening, handing the request on, counting - is the caller's.
+
+In this order:
+1. The database is open in this image, as the node was told (RZNode>>openDatabases): local, reason #open.
+2. Otherwise the host ranked first for it over the configured host list. With no host list, or no name for this machine, nothing is placed: local, reason #unplaced.
+3. Rank 1 is this machine: the load placement is asked (#endpointServing:onHost:). Nobody clearly lighter beside this image: local, reason #placement. Otherwise forward to that image, reason #load, with its busy value.
+4. Rank 1 is another machine: the load placement is asked for an image there. One is known: forward, reason #placement. None is: local, reason #fallback - on a shared disk any image can open the database. With separate disks this is where #retry will come from.
+
+What it is given, and nothing else is read:
+- #node, whose #openDatabases is read at every question;
+- #serviceName, the service the images are asked for ('apptive-base');
+- #hostNames, the machine list as the deployment wrote it, and #ownHostName, this machine's name in that list;
+- #ranker, anything that answers #rankHostNames:forKey: with the names best first (RZRendezvousHashingStrategy does); the decider names no hash and Rhizome-Core stays free of them;
+- #loadPlacement, anything that answers #endpointServing:onHost: with 'address:port' -> busy or nil (RZLoadPlacement does), or nil where this image takes no part in a cluster: then there is nobody to hand on to.
+
+The switch for load and the freshness belong to the load placement, not here. Built at every question, as ApptiveGridNode builds a load placement, a changed switch counts at once; held across questions, it is as frozen as the load placement it holds. Rank 1 is compared with #ownHostName; RZLoadPlacement recognises this machine by the endpoint this image published - the two agree where APPTIVE_ENDPOINT and the host list name the machine alike.
+"
+Class {
+	#name : 'RZRoutingDecider',
+	#superclass : 'Object',
+	#instVars : [
+		'node',
+		'serviceName',
+		'hostNames',
+		'ownHostName',
+		'ranker',
+		'loadPlacement'
+	],
+	#category : 'Rhizome-Core',
+	#package : 'Rhizome-Core'
+}
+
+{ #category : 'deciding' }
+RZRoutingDecider >> decisionFor: aDatabaseId [
+	"see the class comment for the order of the questions"
+
+	| rankOne chosen |
+	(node openDatabases includesKey: aDatabaseId) ifTrue: [
+		^ RZRoutingDecision local reason: #open; yourself ].
+	(hostNames isNil or: [ hostNames isEmpty or: [ ownHostName isNil ] ]) ifTrue: [
+		^ RZRoutingDecision local reason: #unplaced; yourself ].
+	rankOne := (ranker rankHostNames: hostNames forKey: aDatabaseId) first.
+	chosen := loadPlacement ifNotNil: [ :each |
+		each endpointServing: serviceName onHost: rankOne ].
+	rankOne = ownHostName ifTrue: [
+		^ chosen
+			ifNil: [
+				RZRoutingDecision local
+					reason: #placement;
+					rankOneHost: rankOne;
+					yourself ]
+			ifNotNil: [
+				(RZRoutingDecision forward: chosen key)
+					reason: #load;
+					rankOneHost: rankOne;
+					busy: chosen value;
+					yourself ] ].
+	^ chosen
+		ifNil: [
+			RZRoutingDecision local
+				reason: #fallback;
+				rankOneHost: rankOne;
+				yourself ]
+		ifNotNil: [
+			(RZRoutingDecision forward: chosen key)
+				reason: #placement;
+				rankOneHost: rankOne;
+				busy: chosen value;
+				yourself ]
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> hostNames [
+	^ hostNames
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> hostNames: aCollection [
+	hostNames := aCollection
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> loadPlacement [
+	^ loadPlacement
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> loadPlacement: anObject [
+	"Anything that answers #endpointServing:onHost:, or nil."
+
+	loadPlacement := anObject
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> node [
+	^ node
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> node: anRZNode [
+	node := anRZNode
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> ownHostName [
+	^ ownHostName
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> ownHostName: aString [
+	ownHostName := aString
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> ranker [
+	^ ranker
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> ranker: anObject [
+	"Anything that answers #rankHostNames:forKey:, best first."
+
+	ranker := anObject
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> serviceName [
+	^ serviceName
+]
+
+{ #category : 'accessing' }
+RZRoutingDecider >> serviceName: aString [
+	serviceName := aString
+]

@@ -19,6 +19,35 @@ RZNode class >> port: anInteger [
 		port: anInteger 
 ]
 
+{ #category : 'roles' }
+RZNode class >> primaryRole [
+	"The role of the host ranked first for a database."
+
+	^ #primary
+]
+
+{ #category : 'roles' }
+RZNode class >> roleAtRank: anInteger [
+	"The role a host has for a database by its rank - 1 primary, 2 secondary, 3
+	tertiary - and nil beyond. Ranks are what rendezvous hashing gives; whether a
+	host actually plays the role is what #openDatabases says."
+
+	anInteger = 1 ifTrue: [ ^ self primaryRole ].
+	anInteger = 2 ifTrue: [ ^ self secondaryRole ].
+	anInteger = 3 ifTrue: [ ^ self tertiaryRole ].
+	^ nil
+]
+
+{ #category : 'roles' }
+RZNode class >> secondaryRole [
+	^ #secondary
+]
+
+{ #category : 'roles' }
+RZNode class >> tertiaryRole [
+	^ #tertiary
+]
+
 { #category : 'accessing' }
 RZNode >> address [
 	^ host address

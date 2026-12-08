@@ -28,9 +28,16 @@ RZRendezvousHashingStrategy >> hostNameForKey: aString [
 
 { #category : 'placement' }
 RZRendezvousHashingStrategy >> hostNamesForKey: aString [ 
+	^ self hostNamesForKey: aString replicationFactor: self replicationFactor
+]
+
+{ #category : 'placement' }
+RZRendezvousHashingStrategy >> hostNamesForKey: aString replicationFactor: anInteger [ 
+	"The first anInteger hosts of the ranking, or all of them where there are fewer.
+	Prefix-stable: a larger factor only appends hosts, the ones before keep their place."
 	| ranked |
 	ranked := self rankedHostNamesForKey: aString.
-	^ ranked first: (self replicationFactor min: ranked size)
+	^ ranked first: (anInteger min: ranked size)
 ]
 
 { #category : 'initialization' }
@@ -64,6 +71,18 @@ RZRendezvousHashingStrategy >> replicationFactor [
 { #category : 'accessing' }
 RZRendezvousHashingStrategy >> replicationFactor: anInteger [ 
 	replicationFactor := anInteger
+]
+
+{ #category : 'placement' }
+RZRendezvousHashingStrategy >> roleOf: aHostName forKey: aString among: aCollection replicationFactor: anInteger [ 
+	"The role aHostName has for the key over those host names: rank 1 #primary, 2
+	#secondary, 3 #tertiary, and nil for any host beyond the factor or not in the
+	list. Pure: needs no cluster, like #rankHostNames:forKey:. The symbols are
+	RZNode's (#roleAtRank:)."
+	| rank |
+	rank := (self rankHostNames: aCollection forKey: aString) indexOf: aHostName.
+	(rank = 0 or: [ rank > anInteger ]) ifTrue: [ ^ nil ].
+	^ RZNode roleAtRank: rank
 ]
 
 { #category : 'placement' }
