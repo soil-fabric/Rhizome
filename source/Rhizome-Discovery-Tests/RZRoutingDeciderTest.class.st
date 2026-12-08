@@ -62,6 +62,26 @@ RZRoutingDeciderTest >> setUp [
 ]
 
 { #category : 'tests' }
+RZRoutingDeciderTest >> testADatabaseOnlyInTheGossipListIsNotOpen [
+	"What is published through gossip lags behind; the decision asks the keeper."
+
+	| decision |
+	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	self member: 'node2' busy: 0.
+	node openDatabases: (Dictionary newFrom: { 'db-2' -> #primary }).
+	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #(  )).
+	decision := decider decisionFor: 'db-2'.
+	self assert: decision isForward.
+	self deny: decision reason equals: #open
+]
+
+{ #category : 'tests' }
+RZRoutingDeciderTest >> testADeciderWithoutANodeSkipsTheOpenQuestion [
+	decider node: nil.
+	self assert: (decider decisionFor: 'db-1') reason equals: #placement
+]
+
+{ #category : 'tests' }
 RZRoutingDeciderTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 	| decision |
 	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
@@ -77,7 +97,7 @@ RZRoutingDeciderTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
 	| decision |
 	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node2' busy: 0.
-	node openDatabases: (Dictionary newFrom: { 'db-2' -> #primary }).
+	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-2' )).
 	decision := decider decisionFor: 'db-2'.
 	self assert: decision isLocal.
 	self assert: decision reason equals: #open.
@@ -89,7 +109,7 @@ RZRoutingDeciderTest >> testAnotherDatabaseOpenHereDoesNotMakeThisOneLocal [
 	| decision |
 	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node2' busy: 0.
-	node openDatabases: (Dictionary newFrom: { 'db-1' -> #primary }).
+	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-1' )).
 	decision := decider decisionFor: 'db-2'.
 	self assert: decision isForward.
 	self assert: decision reason equals: #placement
@@ -173,4 +193,13 @@ RZRoutingDeciderTest >> testTheRankIsAskedForTheDatabaseInQuestion [
 	decider ranker: ranking.
 	decider decisionFor: 'db-77'.
 	self assert: ranking lastKey equals: 'db-77'
+]
+
+{ #category : 'tests' }
+RZRoutingDeciderTest >> testWithoutAKeeperNothingIsOpen [
+	| decision |
+	node openDatabases: (Dictionary newFrom: { 'db-1' -> #primary }).
+	decision := decider decisionFor: 'db-1'.
+	self deny: decision reason equals: #open.
+	self assert: decision reason equals: #placement
 ]

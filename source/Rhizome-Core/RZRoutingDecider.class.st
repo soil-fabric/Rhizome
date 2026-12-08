@@ -2,13 +2,13 @@
 Answers 'where does database X go?' with an RZRoutingDecision. One question, one answer; carrying it out - opening, handing the request on, counting - is the caller's.
 
 In this order:
-1. The database is open in this image, as the node was told (RZNode>>openDatabases): local, reason #open.
+1. The database is open in this image, as the node asks the one that holds the databases (RZNode>>hasOpenDatabase:, not the gossip list #openDatabases, which lags behind): local, reason #open. Without a node this step is skipped.
 2. Otherwise the host ranked first for it over the configured host list. With no host list, or no name for this machine, nothing is placed: local, reason #unplaced.
 3. Rank 1 is this machine: the load placement is asked (#endpointServing:onHost:). Nobody clearly lighter beside this image: local, reason #placement. Otherwise forward to that image, reason #load, with its busy value.
 4. Rank 1 is another machine: the load placement is asked for an image there. One is known: forward, reason #placement. None is: local, reason #fallback - on a shared disk any image can open the database. With separate disks this is where #retry will come from.
 
 What it is given, and nothing else is read:
-- #node, whose #openDatabases is read at every question;
+- #node, asked #hasOpenDatabase: at every question, or nil;
 - #serviceName, the service the images are asked for ('apptive-base');
 - #hostNames, the machine list as the deployment wrote it, and #ownHostName, this machine's name in that list;
 - #ranker, anything that answers #rankHostNames:forKey: with the names best first (RZRendezvousHashingStrategy does); the decider names no hash and Rhizome-Core stays free of them;
@@ -36,7 +36,7 @@ RZRoutingDecider >> decisionFor: aDatabaseId [
 	"see the class comment for the order of the questions"
 
 	| rankOne chosen |
-	(node openDatabases includesKey: aDatabaseId) ifTrue: [
+	(node notNil and: [ node hasOpenDatabase: aDatabaseId ]) ifTrue: [
 		^ RZRoutingDecision local reason: #open; yourself ].
 	(hostNames isNil or: [ hostNames isEmpty or: [ ownHostName isNil ] ]) ifTrue: [
 		^ RZRoutingDecision local reason: #unplaced; yourself ].
