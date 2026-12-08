@@ -3,7 +3,7 @@ What this image knows about the other images: their gossip endpoints, and nothin
 
 It sits on top of Rhizome-Core, the model, and adds the one outside dependency it needs: Gossip. That is the whole point of the package cut - an Apptive image can take the model and discovery without taking Soil, Zinc or murmur3 along, because those live in packages of their own.
 
-It makes no statement about liveness. A member appearing here means it has been heard from, not that it is up - deciding ""gone"" stays with the lease manager until a failure detector of its own exists.
+It makes no statement about liveness. A member appearing here means it has been heard from, not that it is up - deciding ""gone"" waits for a failure detector of its own.
 "
 Class {
 	#name : 'RZDiscovery',
@@ -137,8 +137,7 @@ RZDiscovery >> membersWithDatabaseOpen: anId [
 	whatever role. Which role each of them plays is #roleOf:on:.
 
 	A hint, and deliberately not more. Where a database *belongs* is not answered
-	here - rendezvous hashing gives the candidates and the ownership record gives
-	the truth, and that stays the only authority.
+	here - rendezvous hashing ranks the hosts, and the rank is what decides.
 
 	*Several answers are normal, and they do not say who may write.* In replication
 	mode a database is open on several images and full - primary - on exactly one;
@@ -214,7 +213,7 @@ RZDiscovery >> lastSeen: aGossipEndpoint [
 	separates 'never heard of' from 'heard of long ago'.
 
 	Handed out without judgement. Whether a member is gone is not decided here -
-	that stays with the lease manager until there is a failure detector of its own
+	that waits until there is a failure detector of its own
 	(Entscheidung 4, Rhizome decisions of 2026-09-22).
 
 	A heartbeat relayed through a neighbour counts as well. Until Gossip 59eb796 it

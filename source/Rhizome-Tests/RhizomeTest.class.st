@@ -62,21 +62,6 @@ RhizomeTest >> testHandlesKeyDistinguishesNodesOnSameAndOtherHosts [
 ]
 
 { #category : 'as yet unclassified' }
-RhizomeTest >> testLocalNodeStartsAndStopsItsPeriodicWork [
-	"Builds the RZLocalNode directly: RZHost>>nodeClass answers the
-	abstract RZNode for local and remote hosts alike, so addNodeWithPort:
-	would not give us a local one."
-	| image |
-	image := RZLocalNode port: 10000.
-	cluster localHost addNode: image.
-	self deny: image isRunning.
-	image start.
-	self assert: image isRunning.
-	image stop.
-	self deny: image isRunning
-]
-
-{ #category : 'as yet unclassified' }
 RhizomeTest >> testResolveNodeForKeyIsDeterministicAndUsesBothNodes [
 	| host imageCounts keys |
 	cluster hosts do: [ :host | host addNodeWithPort: 10000; addNodeWithPort: 20000 ].

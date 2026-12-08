@@ -27,7 +27,8 @@ RZReplicaSet >> cluster: aRZCluster [
 
 { #category : 'as yet unclassified' }
 RZReplicaSet >> handleRemoteAheadOf: remote status: status [
-	(self replicaState isPrimary: self cluster hostLeaseManager selfHost)
+	"Primary is the host that ranks first for this database in the cluster's placement."
+	(self cluster placementStrategy hostNameForKey: key) = self cluster localHost name
 		ifTrue: [
 			Error signal: 'replica is newer, but we believe we are primary - inconsistent state, refusing to guess' ]
 		ifFalse: [
@@ -67,14 +68,6 @@ RZReplicaSet >> localReplica [
 { #category : 'as yet unclassified' }
 RZReplicaSet >> remoteReplicas [
 	^ replicas reject: [ :each | each host = cluster localHost ]
-]
-
-{ #category : 'as yet unclassified' }
-RZReplicaSet >> replicaState [
-	^ RZReplicaState new
-		store: self cluster ownershipStore;
-		dbId: self key;
-		yourself
 ]
 
 { #category : 'accessing' }
