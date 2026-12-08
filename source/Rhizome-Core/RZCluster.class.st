@@ -5,8 +5,6 @@ Class {
 		'localAddress',
 		'placementStrategy',
 		'network',
-		'hostLeaseManager',
-		'ownershipStore',
 		'hosts'
 	],
 	#category : 'Rhizome-Core',
@@ -31,20 +29,6 @@ RZCluster >> buildHostsFromList: aCollection [
 		self addHost: ((assoc value = localAddress)
 			ifTrue: [  RZLocalHost name: assoc key address: assoc value ]
 			ifFalse: [ RZRemoteHost name: assoc key address: assoc value ]) ]
-]
-
-{ #category : 'as yet unclassified' }
-RZCluster >> hostLeaseManager [
-	^ hostLeaseManager ifNil: [
-		hostLeaseManager := RZHostLeaseManager new
-			store: self ownershipStore;
-			selfHost: self localHost name;
-			yourself ]
-]
-
-{ #category : 'as yet unclassified' }
-RZCluster >> hostLeaseManager: aManager [
-	hostLeaseManager := aManager
 ]
 
 { #category : 'as yet unclassified' }
@@ -128,17 +112,6 @@ RZCluster >> network [
 RZCluster >> network: anObject [
 
 	network := anObject
-]
-
-{ #category : 'as yet unclassified' }
-RZCluster >> ownershipStore [
-	^ ownershipStore ifNil: [
-		ownershipStore := RZInMemoryOwnershipStore new ]
-]
-
-{ #category : 'as yet unclassified' }
-RZCluster >> ownershipStore: aStore [
-	ownershipStore := aStore
 ]
 
 { #category : 'as yet unclassified' }
