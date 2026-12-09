@@ -175,24 +175,6 @@ RZRoutingTest >> testOnItsOwnMachineWithNobodyLighterItStaysLocal [
 ]
 
 { #category : 'tests' }
-RZRoutingTest >> testTheFormerNameStillDecidesAsTheNewOneDoes [
-	"apptive-common creates RZRoutingDecider until it is changed to RZRouting."
-
-	| former current |
-	former := RZRoutingDecider new
-		          node: node;
-		          serviceName: 'apptive-base';
-		          hostNames: #( 'node1' 'node2' 'node3' );
-		          ownHostName: 'node1';
-		          ranking: (RZScriptedRanking answering: #( 'node1' 'node2' 'node3' ));
-		          loadPlacement: placement;
-		          decisionFor: 'db-1'.
-	current := routing decisionFor: 'db-1'.
-	self assert: former reason equals: current reason.
-	self assert: former isLocal equals: current isLocal
-]
-
-{ #category : 'tests' }
 RZRoutingTest >> testTheLoadSwitchBelongsToTheLoadPlacementItIsHanded [
 	"Built anew for each question, a changed switch counts at once."
 
@@ -237,18 +219,6 @@ RZRoutingTest >> testTheRankIsAskedForTheDatabaseInQuestion [
 	routing ranking: ranking.
 	routing decisionFor: 'db-77'.
 	self assert: ranking lastKey equals: 'db-77'
-]
-
-{ #category : 'tests' }
-RZRoutingTest >> testTheSetterApptiveCommonStillCallsReachesTheRanking [
-	"#ranker: is a forwarder to #ranking: until apptive-common is changed."
-
-	| ranking |
-	ranking := RZScriptedRanking answering: #( 'node1' 'node2' ).
-	routing ranker: ranking.
-	self assert: routing ranking == ranking.
-	routing decisionFor: 'db-78'.
-	self assert: ranking lastKey equals: 'db-78'
 ]
 
 { #category : 'tests' }
