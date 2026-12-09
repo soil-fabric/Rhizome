@@ -7,12 +7,25 @@ Class {
 		'services',
 		'openDatabases',
 		'databaseKeeper',
-		'gossiper'
+		'gossiper',
+		'hostNames',
+		'ownHostName',
+		'ranking',
+		'freshness'
 	],
 	#category : 'Rhizome-Core-Objects',
 	#package : 'Rhizome-Core',
 	#tag : 'Objects'
 }
+
+{ #category : 'defaults' }
+RZNode class >> defaultFreshness [
+	"How recently a member must have been heard from to be offered as a target. The
+	same thirty seconds RZLoadPlacement has always used: with no failure detector,
+	the time since #lastSeen: is what keeps a member that is gone out of an answer."
+
+	^ 30 seconds
+]
 
 { #category : 'accessing' }
 RZNode class >> port: anInteger [ 
@@ -72,6 +85,19 @@ RZNode >> databaseKeeper: anObject [
 	databaseKeeper := anObject
 ]
 
+{ #category : 'accessing' }
+RZNode >> freshness [
+	"How recently a member must have been heard from to count in the answers of
+	this node, unless a question names its own. Set once, not asked per question."
+
+	^ freshness ifNil: [ self class defaultFreshness ]
+]
+
+{ #category : 'accessing' }
+RZNode >> freshness: aDuration [
+	freshness := aDuration
+]
+
 { #category : 'as yet unclassified' }
 RZNode >> handlesKey: aString [ 
 	^ (host resolveHostForKey: aString) == host
@@ -100,6 +126,20 @@ RZNode >> host: aRZHost [
 	host := aRZHost 
 ]
 
+{ #category : 'accessing' }
+RZNode >> hostNames [
+	"The machines of the deployment, as it wrote them: the list rendezvous hashing
+	ranks. Set once - from the configuration section, see #configureFrom: - and not
+	handed in with every question. Empty while none is set, which places nothing."
+
+	^ hostNames ifNil: [ #(  ) ]
+]
+
+{ #category : 'accessing' }
+RZNode >> hostNames: aCollectionOfNames [
+	hostNames := aCollectionOfNames asArray
+]
+
 { #category : 'testing' }
 RZNode >> isLocalHost [
 	^ host isLocal
@@ -125,6 +165,19 @@ RZNode >> openDatabases: aDictionaryOfIdsAndRoles [
 ]
 
 { #category : 'accessing' }
+RZNode >> ownHostName [
+	"This machine's name in #hostNames: the one set for it, else the name of the host
+	this node sits on, else nil - a node that knows neither places nothing."
+
+	^ ownHostName ifNil: [ host ifNotNil: [ host name ] ]
+]
+
+{ #category : 'accessing' }
+RZNode >> ownHostName: aString [
+	ownHostName := aString
+]
+
+{ #category : 'accessing' }
 RZNode >> port [
 	^ port
 ]
@@ -134,11 +187,45 @@ RZNode >> port: anInteger [
 	port := anInteger
 ]
 
+{ #category : 'placement' }
+RZNode >> primaryHostForKey: aString [
+	"The host ranked first for that key over #hostNames, or nil while there is no
+	host list. From memory, like everything here: nothing is asked of the network."
+
+	^ (self rankedHostsForKey: aString) ifEmpty: [ nil ] ifNotEmpty: [ :ranked | ranked first ]
+]
+
 { #category : 'printing' }
 RZNode >> printOn: aStream [ 
 	aStream << 'port: ' << port asString.
 	aStream << ', '.
 	host printOn: aStream
+]
+
+{ #category : 'placement' }
+RZNode >> rankedHostsForKey: aString [
+	"All hosts of #hostNames in the order the ranking gives them for that key, best
+	first: the primary host, then the ones behind it. Empty while there is no host
+	list."
+
+	^ self hostNames
+		ifEmpty: [ #(  ) ]
+		ifNotEmpty: [ :names | self ranking rankHostNames: names forKey: aString ]
+]
+
+{ #category : 'accessing' }
+RZNode >> ranking [
+	"Whatever ranks host names for a key - anything that answers
+	#rankHostNames:forKey:, best first. Rendezvous hashing unless another was set;
+	which one that is, is #defaultRanking, and it lives in Rhizome-Placement because
+	Rhizome-Core names no hash."
+
+	^ ranking ifNil: [ ranking := self defaultRanking ]
+]
+
+{ #category : 'accessing' }
+RZNode >> ranking: anObject [
+	ranking := anObject
 ]
 
 { #category : 'as yet unclassified' }

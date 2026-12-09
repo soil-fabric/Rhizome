@@ -44,6 +44,55 @@ RZNode >> busy: anInteger [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode >> candidatesByLoadServing: aServiceName [
+	"Where the nodes that serve that service can be reached, whatever machine they
+	are on: 'address:port' -> busy value, least busy first, only those heard of
+	within #freshness. From memory; empty without a gossiper."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery candidatesByLoadServing: aServiceName within: self freshness ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> candidatesByLoadServing: aServiceName onHost: aHostName [
+	"As #candidatesByLoadServing:, on that machine only."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [
+			  self discovery
+				  candidatesByLoadServing: aServiceName
+				  onHost: aHostName
+				  within: self freshness ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> configureFrom: aDictionary [
+	"Take from the `rhizome` section of a configuration, handed in as a dictionary
+	with string keys, what this node knows, and leave the rest: an unknown key is
+	read past, a missing one changes nothing. Rhizome reads no file and no
+	environment variable; whoever has the configuration hands it over.
+
+	- 'seeds': where gossip starts asking, a line as #seedsFromConfiguration:
+	  reads it, or a collection of such entries. Needs a gossiper.
+	- 'hosts': the machines of the deployment, a collection of names or one line
+	  with the names separated by commas; see #hostNames.
+	- 'freshness': seconds, how recently a member must have been heard from to
+	  count; see #freshness."
+
+	| seedNames hostList seconds |
+	seedNames := self namesFrom: (aDictionary at: 'seeds' ifAbsent: [ nil ]).
+	seedNames isEmpty ifFalse: [
+		gossiper ifNil: [ ^ self error: 'seeds were configured, but this node has no gossiper' ].
+		self seedsFromConfiguration: ((seedNames collect: #asString) joinUsing: ',') ].
+	hostList := self namesFrom: (aDictionary at: 'hosts' ifAbsent: [ nil ]).
+	hostList isEmpty ifFalse: [ self hostNames: hostList ].
+	seconds := aDictionary at: 'freshness' ifAbsent: [ nil ].
+	seconds isNumber ifTrue: [ self freshness: seconds seconds ]
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> hasOpenDatabases: aDictionaryOfIdsAndRoles [
 	"Say which databases this image currently holds open and in which role - all of
 	them, every time, not what changed.
@@ -92,6 +141,48 @@ RZNode >> discovery [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode >> endpointsServing: aServiceName [
+	"Who serves that service, as an ordered list of endpoints, 'address:port' as the
+	service publishes it: the nodes of the service by load, least busy first. A
+	list and not one, so that a caller whose first choice is dead takes the next.
+	From memory; empty without a gossiper. Nothing in it is a decision about this
+	image - that is RZRouting."
+
+	^ (self candidatesByLoadServing: aServiceName) collect: #key
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> endpointsServing: aServiceName forKey: aString [
+	"Who serves that service for that key, as an ordered list of endpoints without
+	duplicates: first the nodes that say they hold the key open, the one playing
+	primary before the others; then the nodes on the host ranked first for the key,
+	by load; then those on the hosts behind it, in rank order, each host by load.
+	Only nodes heard of within #freshness. Without a host list the hosts the service
+	is on are ranked instead.
+
+	The open ones come from gossip, which lags behind: for a caller from outside
+	that is a hint, since the target hands the request on at worst once. The list
+	does not contain the case 'open it here' and is no decision of this image's own;
+	RZRouting does not read it. From memory; empty without a gossiper."
+
+	| discovery ordered hosts |
+	gossiper ifNil: [ ^ #(  ) ].
+	discovery := self discovery.
+	ordered := OrderedCollection new.
+	(discovery
+		 endpointsWithDatabaseOpen: aString
+		 serving: aServiceName
+		 within: self freshness) do: [ :each | ordered addIfNotPresent: each ].
+	hosts := self hostNames ifEmpty: [
+		         discovery hostsOfService: aServiceName within: self freshness ].
+	hosts ifNotEmpty: [
+		(self ranking rankHostNames: hosts forKey: aString) do: [ :host |
+			(self candidatesByLoadServing: aServiceName onHost: host) do: [ :each |
+				ordered addIfNotPresent: each key ] ] ].
+	^ ordered asArray
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> gossipEndpoint [
 	"This node's identity in the discovery: address plus the gossiper's port."
 	^ gossiper localEndpoint
@@ -112,6 +203,67 @@ RZNode >> gossiper: aGossiper [
 	gossiper := aGossiper.
 	gossiper address: self publishedAddress.
 	^ gossiper
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> hostsOfService: aServiceName [
+	"The machines that serve that service, each once, ordered by name, from the
+	members heard of within #freshness. Empty without a gossiper."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery hostsOfService: aServiceName within: self freshness ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> members [
+	"Every node of the cluster this node has heard of, as gossip endpoints, its own
+	included. Empty without a gossiper."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery members ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> membersOffering: aServiceName [
+	"The nodes that serve that service, whenever they were last heard of; see
+	#membersOffering:within: for the fresh ones. Empty without a gossiper."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery membersOffering: aServiceName ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> membersOffering: aServiceName within: aDuration [
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery membersOffering: aServiceName within: aDuration ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> membersWithDatabaseOpen: anId [
+	"The nodes that say, through gossip, that they hold that database open, in
+	whatever role: a hint, for it lags behind what is open. Empty without a
+	gossiper."
+
+	^ gossiper
+		  ifNil: [ #(  ) ]
+		  ifNotNil: [ self discovery membersWithDatabaseOpen: anId ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> namesFrom: anObject [
+	"A list of names as a configuration gives it: nil, a line with the names
+	separated by commas, or a collection of them. Spaces around a name and empty
+	entries are dropped."
+
+	anObject ifNil: [ ^ #(  ) ].
+	^ ((anObject isString
+		    ifTrue: [ $, split: anObject ]
+		    ifFalse: [ anObject collect: #asString ]) collect: #trimBoth)
+		  reject: #isEmpty
 ]
 
 { #category : '*Rhizome-Discovery' }
