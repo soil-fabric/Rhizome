@@ -146,7 +146,7 @@ RZNode >> endpointsServing: aServiceName [
 	service publishes it: the nodes of the service by load, least busy first. A
 	list and not one, so that a caller whose first choice is dead takes the next.
 	From memory; empty without a gossiper. Nothing in it is a decision about this
-	image - that is RZRoutingDecider."
+	image - that is RZRouting."
 
 	^ (self candidatesByLoadServing: aServiceName) collect: #key
 ]
@@ -163,7 +163,7 @@ RZNode >> endpointsServing: aServiceName forKey: aString [
 	The open ones come from gossip, which lags behind: for a caller from outside
 	that is a hint, since the target hands the request on at worst once. The list
 	does not contain the case 'open it here' and is no decision of this image's own;
-	RZRoutingDecider does not read it. From memory; empty without a gossiper."
+	RZRouting does not read it. From memory; empty without a gossiper."
 
 	| discovery ordered hosts |
 	gossiper ifNil: [ ^ #(  ) ].
