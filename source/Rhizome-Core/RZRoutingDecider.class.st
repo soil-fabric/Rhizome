@@ -7,7 +7,7 @@ In this order:
 3. Rank 1 is this machine: the load placement is asked (#endpointServing:onHost:). Nobody clearly lighter beside this image: local, reason #placement. Otherwise forward to that image, reason #load, with its busy value.
 4. Rank 1 is another machine: the load placement is asked for an image there. One is known: forward, reason #placement. None is: local, reason #fallback - on a shared disk any image can open the database. With separate disks this is where #retry will come from.
 
-What it is given, and nothing else is read:
+What it is given, and nothing else is read - except that #hostNames, #ownHostName and #ranker, where they were not given, are read from the node (RZNode>>hostNames, #ownHostName, #ranker), which holds them once for every question; a value that was given wins:
 - #node, asked #hasOpenDatabase: at every question, or nil;
 - #serviceName, the service the images are asked for ('apptive-base');
 - #hostNames, the machine list as the deployment wrote it, and #ownHostName, this machine's name in that list;
@@ -35,15 +35,17 @@ Class {
 RZRoutingDecider >> decisionFor: aDatabaseId [
 	"see the class comment for the order of the questions"
 
-	| rankOne chosen |
+	| rankOne chosen hosts ownHost |
 	(node notNil and: [ node hasOpenDatabase: aDatabaseId ]) ifTrue: [
 		^ RZRoutingDecision local reason: #open; yourself ].
-	(hostNames isNil or: [ hostNames isEmpty or: [ ownHostName isNil ] ]) ifTrue: [
+	hosts := self effectiveHostNames.
+	ownHost := self effectiveOwnHostName.
+	(hosts isNil or: [ hosts isEmpty or: [ ownHost isNil ] ]) ifTrue: [
 		^ RZRoutingDecision local reason: #unplaced; yourself ].
-	rankOne := (ranker rankHostNames: hostNames forKey: aDatabaseId) first.
+	rankOne := (self effectiveRanker rankHostNames: hosts forKey: aDatabaseId) first.
 	chosen := loadPlacement ifNotNil: [ :each |
 		each endpointServing: serviceName onHost: rankOne ].
-	rankOne = ownHostName ifTrue: [
+	rankOne = ownHost ifTrue: [
 		^ chosen
 			ifNil: [
 				RZRoutingDecision local
@@ -68,6 +70,23 @@ RZRoutingDecider >> decisionFor: aDatabaseId [
 				rankOneHost: rankOne;
 				busy: chosen value;
 				yourself ]
+]
+
+{ #category : 'private' }
+RZRoutingDecider >> effectiveHostNames [
+	"What was handed in, else what the node was set to."
+
+	^ hostNames ifNil: [ node ifNotNil: [ :each | each hostNames ] ]
+]
+
+{ #category : 'private' }
+RZRoutingDecider >> effectiveOwnHostName [
+	^ ownHostName ifNil: [ node ifNotNil: [ :each | each ownHostName ] ]
+]
+
+{ #category : 'private' }
+RZRoutingDecider >> effectiveRanker [
+	^ ranker ifNil: [ node ifNotNil: [ :each | each ranker ] ]
 ]
 
 { #category : 'accessing' }

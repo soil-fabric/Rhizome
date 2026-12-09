@@ -187,12 +187,49 @@ RZRoutingDeciderTest >> testTheLoadSwitchBelongsToTheLoadPlacementItIsHanded [
 ]
 
 { #category : 'tests' }
+RZRoutingDeciderTest >> testTheNodesValuesDecideAsGivenOnesDo [
+	"A decider that was handed no host list, no own name and no ranker reads them
+	from the node, and decides as the one that was handed the same."
+
+	| given fromNode endpoint |
+	endpoint := self member: 'node2' busy: 4.
+	given := decider
+		         ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' ));
+		         decisionFor: 'db-2'.
+	node
+		hostNames: #( 'node1' 'node2' 'node3' );
+		ownHostName: 'node1';
+		ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	fromNode := RZRoutingDecider new
+		            node: node;
+		            serviceName: 'apptive-base';
+		            loadPlacement: placement;
+		            decisionFor: 'db-2'.
+	self assert: fromNode isForward.
+	self assert: fromNode endpoint equals: endpoint.
+	self assert: fromNode endpoint equals: given endpoint.
+	self assert: fromNode reason equals: given reason.
+	self assert: fromNode rankOneHost equals: 'node2'
+]
+
+{ #category : 'tests' }
 RZRoutingDeciderTest >> testTheRankIsAskedForTheDatabaseInQuestion [
 	| ranking |
 	ranking := RZScriptedRanking answering: #( 'node1' 'node2' ).
 	decider ranker: ranking.
 	decider decisionFor: 'db-77'.
 	self assert: ranking lastKey equals: 'db-77'
+]
+
+{ #category : 'tests' }
+RZRoutingDeciderTest >> testValuesThatWereGivenWinOverTheNodes [
+
+	node
+		hostNames: #( 'other' );
+		ownHostName: 'other'.
+	node ranker: (RZScriptedRanking answering: #( 'other' )).
+	self assert: (decider decisionFor: 'db-1') reason equals: #placement.
+	self assert: (decider decisionFor: 'db-1') rankOneHost equals: 'node1'
 ]
 
 { #category : 'tests' }

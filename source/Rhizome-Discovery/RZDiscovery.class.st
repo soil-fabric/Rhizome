@@ -95,6 +95,30 @@ RZDiscovery >> busyOf: aGossipEndpoint ifAbsent: aBlock [
 ]
 
 { #category : 'accessing' }
+RZDiscovery >> candidatesByLoadServing: aServiceName onHost: aHostName within: aDuration [
+	"The same members as #candidatesServing:onHost:within:, least busy first."
+
+	^ (self candidatesByLoadServing: aServiceName within: aDuration)
+		  select: [ :each | (self hostOfEndpoint: each key) = aHostName ]
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> candidatesByLoadServing: aServiceName within: aDuration [
+	"Where the members that serve that service can be reached, whichever machine
+	they are on, each with how busy it says it is: 'address:port' -> 0 to 10, as an
+	array with the least busy first. Equally busy ones are ordered by endpoint, so
+	that the answer is the same every time it is asked. Only members heard of within
+	that time count; see #membersOffering:within:. Empty while nothing qualifies."
+
+	^ ((self membersOffering: aServiceName within: aDuration) collect: [ :each |
+		   (self endpointOfService: aServiceName on: each) -> (self busyOf: each) ])
+		  sort: [ :a :b |
+			  a value = b value
+				  ifTrue: [ a key <= b key ]
+				  ifFalse: [ a value < b value ] ]
+]
+
+{ #category : 'accessing' }
 RZDiscovery >> candidatesServing: aServiceName onHost: aHostName within: aDuration [
 	"Where the members that serve that service on that machine can be reached, each
 	with how busy that member says it is: an array of 'address:port' -> 0 to 10, a
@@ -107,15 +131,7 @@ RZDiscovery >> candidatesServing: aServiceName onHost: aHostName within: aDurati
 	what keeps it out. Empty while nothing qualifies - also during the first seconds
 	of an image's life."
 
-	| now |
-	now := gossiper clock now.
-	^ ((self membersOffering: aServiceName) asArray
-		  select: [ :each |
-			  (self lastSeen: each)
-				  ifNil: [ false ]
-				  ifNotNil: [ :seen | now - seen <= aDuration ] ]
-		  thenCollect: [ :each |
-			  (self endpointOfService: aServiceName on: each) -> (self busyOf: each) ])
+	^ (self candidatesByLoadServing: aServiceName within: aDuration)
 		  select: [ :each | (self hostOfEndpoint: each key) = aHostName ]
 ]
 
@@ -129,6 +145,30 @@ RZDiscovery >> endpointOfService: aServiceName on: aGossipEndpoint [
 	any other, and the two coincide only if a deployment makes them."
 
 	^ (self servicesOf: aGossipEndpoint) at: aServiceName ifAbsent: [ nil ]
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> endpointsWithDatabaseOpen: anId serving: aServiceName within: aDuration [
+	"Where the members that say they hold that database open can be reached for
+	that service: 'address:port', the one playing primary first, then the others,
+	each group least busy first. Only members that serve the service and were heard
+	of within that time. Gossip's list lags behind what is open, so this is a hint
+	for a caller from outside; an image's own decision does not read it."
+
+	| ranked |
+	ranked := ((self membersOffering: aServiceName within: aDuration) select: [ :each |
+		           (self openDatabasesOf: each) includesKey: anId ]) collect: [ :each |
+		          | primary |
+		          primary := (self roleOf: anId on: each) = RZNode primaryRole.
+		          { primary ifTrue: [ 0 ] ifFalse: [ 1 ]. self busyOf: each.
+		          (self endpointOfService: aServiceName on: each) } ].
+	^ (ranked sort: [ :a :b |
+		   a first = b first
+			   ifFalse: [ a first < b first ]
+			   ifTrue: [
+				   (a at: 2) = (b at: 2)
+					   ifTrue: [ (a at: 3) <= (b at: 3) ]
+					   ifFalse: [ (a at: 2) < (b at: 2) ] ] ]) collect: #third
 ]
 
 { #category : 'accessing' }
@@ -201,6 +241,17 @@ RZDiscovery >> hostOfEndpoint: aString [
 	^ ($: split: aString) first trimBoth
 ]
 
+{ #category : 'accessing' }
+RZDiscovery >> hostsOfService: aServiceName within: aDuration [
+	"The machines that serve that service, by the host part of the endpoints the
+	members published for it, each once, ordered by name. Only members heard of
+	within that time; see #membersOffering:within:."
+
+	^ ((self membersOffering: aServiceName within: aDuration) collect: [ :each |
+		   self hostOfEndpoint: (self endpointOfService: aServiceName on: each) ])
+		  asSet asArray sort
+]
+
 { #category : 'testing' }
 RZDiscovery >> includesMember: aGossipEndpoint [
 	^ gossiper endpoints includesKey: aGossipEndpoint
@@ -260,6 +311,20 @@ RZDiscovery >> membersOffering: aServiceName [
 
 	^ self members select: [ :each |
 		  (self endpointOfService: aServiceName on: each) notNil ]
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> membersOffering: aServiceName within: aDuration [
+	"The members of #membersOffering: that were heard of within that time, as an
+	array. Without a failure detector a member that is gone stays in the table for
+	good, and the time since #lastSeen: is what keeps it out."
+
+	| now |
+	now := gossiper clock now.
+	^ (self membersOffering: aServiceName) asArray select: [ :each |
+		  (self lastSeen: each)
+			  ifNil: [ false ]
+			  ifNotNil: [ :seen | now - seen <= aDuration ] ]
 ]
 
 { #category : 'accessing' }
