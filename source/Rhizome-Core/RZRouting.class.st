@@ -132,13 +132,6 @@ RZRouting >> ownHostName: aString [
 ]
 
 { #category : 'accessing' }
-RZRouting >> ranker: anObject [
-	"Forwards to #ranking:. apptive-common (ApptiveGridNode>>routingDecisionFor:) still calls this; it goes once that is changed to #ranking:."
-
-	self ranking: anObject
-]
-
-{ #category : 'accessing' }
 RZRouting >> ranking [
 	^ ranking
 ]
