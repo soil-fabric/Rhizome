@@ -1,20 +1,20 @@
 "
-The ranker a node starts with. It lives here and not beside the other node tests because it is the one thing in them that needs Rhizome-Placement: the model names no hash, and the node gets rendezvous hashing from an extension of that package.
+The ranking a node starts with. It lives here and not beside the other node tests because it is the one thing in them that needs Rhizome-Placement: the model names no hash, and the node gets rendezvous hashing from an extension of that package.
 "
 Class {
-	#name : 'RZNodeRankerTest',
+	#name : 'RZNodeRankingTest',
 	#superclass : 'TestCase',
 	#category : 'Rhizome-Tests',
 	#package : 'Rhizome-Tests'
 }
 
 { #category : 'tests' }
-RZNodeRankerTest >> testANodeRanksByRendezvousHashingUnlessTold [
+RZNodeRankingTest >> testANodeRanksByRendezvousHashingUnlessTold [
 
 	| node names |
 	node := RZNode new.
 	node hostNames: #( 'node1' 'node2' 'node3' ).
-	self assert: node ranker class equals: RZRendezvousHashingStrategy.
+	self assert: node ranking class equals: RZRendezvousHashingStrategy.
 	names := RZRendezvousHashingStrategy new
 		         rankHostNames: node hostNames
 		         forKey: 'db-1'.

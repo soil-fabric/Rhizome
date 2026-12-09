@@ -176,7 +176,7 @@ RZNode >> endpointsServing: aServiceName forKey: aString [
 	hosts := self hostNames ifEmpty: [
 		         discovery hostsOfService: aServiceName within: self freshness ].
 	hosts ifNotEmpty: [
-		(self ranker rankHostNames: hosts forKey: aString) do: [ :host |
+		(self ranking rankHostNames: hosts forKey: aString) do: [ :host |
 			(self candidatesByLoadServing: aServiceName onHost: host) do: [ :each |
 				ordered addIfNotPresent: each key ] ] ].
 	^ ordered asArray

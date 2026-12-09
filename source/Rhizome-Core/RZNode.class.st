@@ -10,7 +10,7 @@ Class {
 		'gossiper',
 		'hostNames',
 		'ownHostName',
-		'ranker',
+		'ranking',
 		'freshness'
 	],
 	#category : 'Rhizome-Core-Objects',
@@ -204,28 +204,28 @@ RZNode >> printOn: aStream [
 
 { #category : 'placement' }
 RZNode >> rankedHostsForKey: aString [
-	"All hosts of #hostNames in the order the ranker gives them for that key, best
+	"All hosts of #hostNames in the order the ranking gives them for that key, best
 	first: the primary host, then the ones behind it. Empty while there is no host
 	list."
 
 	^ self hostNames
 		ifEmpty: [ #(  ) ]
-		ifNotEmpty: [ :names | self ranker rankHostNames: names forKey: aString ]
+		ifNotEmpty: [ :names | self ranking rankHostNames: names forKey: aString ]
 ]
 
 { #category : 'accessing' }
-RZNode >> ranker [
+RZNode >> ranking [
 	"Whatever ranks host names for a key - anything that answers
 	#rankHostNames:forKey:, best first. Rendezvous hashing unless another was set;
-	which one that is, is #defaultRanker, and it lives in Rhizome-Placement because
+	which one that is, is #defaultRanking, and it lives in Rhizome-Placement because
 	Rhizome-Core names no hash."
 
-	^ ranker ifNil: [ ranker := self defaultRanker ]
+	^ ranking ifNil: [ ranking := self defaultRanking ]
 ]
 
 { #category : 'accessing' }
-RZNode >> ranker: anObject [
-	ranker := anObject
+RZNode >> ranking: anObject [
+	ranking := anObject
 ]
 
 { #category : 'as yet unclassified' }

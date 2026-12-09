@@ -56,7 +56,7 @@ RZNodeQueriesTest >> setUp [
 	gossiper localEndpointState.
 	node
 		hostNames: #( 'node1' 'node2' 'node3' );
-		ranker: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' ))
+		ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' ))
 ]
 
 { #category : 'tests' }
@@ -221,7 +221,7 @@ RZNodeQueriesTest >> testWithoutAGossiperEveryQueryIsEmpty [
 
 	| lonely |
 	lonely := RZNode new.
-	lonely hostNames: #( 'node1' 'node2' ); ranker: (RZScriptedRanking answering: #( 'node1' )).
+	lonely hostNames: #( 'node1' 'node2' ); ranking: (RZScriptedRanking answering: #( 'node1' )).
 	self assertEmpty: lonely members.
 	self assertEmpty: (lonely membersOffering: 'apptive-base').
 	self assertEmpty: (lonely hostsOfService: 'apptive-base').

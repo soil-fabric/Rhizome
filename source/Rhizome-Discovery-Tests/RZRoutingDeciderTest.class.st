@@ -56,7 +56,7 @@ RZRoutingDeciderTest >> setUp [
 		serviceName: 'apptive-base';
 		hostNames: #( 'node1' 'node2' 'node3' );
 		ownHostName: 'node1';
-		ranker: (RZScriptedRanking answering: #( 'node1' 'node2' 'node3' ));
+		ranking: (RZScriptedRanking answering: #( 'node1' 'node2' 'node3' ));
 		loadPlacement: placement;
 		yourself
 ]
@@ -66,7 +66,7 @@ RZRoutingDeciderTest >> testADatabaseOnlyInTheGossipListIsNotOpen [
 	"What is published through gossip lags behind; the decision asks the keeper."
 
 	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node2' busy: 0.
 	node openDatabases: (Dictionary newFrom: { 'db-2' -> #primary }).
 	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #(  )).
@@ -84,7 +84,7 @@ RZRoutingDeciderTest >> testADeciderWithoutANodeSkipsTheOpenQuestion [
 { #category : 'tests' }
 RZRoutingDeciderTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node3' busy: 0.
 	decision := decider decisionFor: 'db-2'.
 	self assert: decision isLocal.
@@ -95,7 +95,7 @@ RZRoutingDeciderTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 { #category : 'tests' }
 RZRoutingDeciderTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
 	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node2' busy: 0.
 	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-2' )).
 	decision := decider decisionFor: 'db-2'.
@@ -107,7 +107,7 @@ RZRoutingDeciderTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
 { #category : 'tests' }
 RZRoutingDeciderTest >> testAnotherDatabaseOpenHereDoesNotMakeThisOneLocal [
 	| decision |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self member: 'node2' busy: 0.
 	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-1' )).
 	decision := decider decisionFor: 'db-2'.
@@ -118,7 +118,7 @@ RZRoutingDeciderTest >> testAnotherDatabaseOpenHereDoesNotMakeThisOneLocal [
 { #category : 'tests' }
 RZRoutingDeciderTest >> testAnotherMachineIsForwardedToAnImageThere [
 	| decision endpoint |
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	endpoint := self member: 'node2' busy: 4.
 	decision := decider decisionFor: 'db-2'.
 	self assert: decision isForward.
@@ -145,7 +145,7 @@ RZRoutingDeciderTest >> testNoHostListOrNoOwnNameMeansUnplacedAndLocal [
 RZRoutingDeciderTest >> testNoLoadPlacementMeansNobodyToHandOnTo [
 	decider loadPlacement: nil.
 	self assert: (decider decisionFor: 'db-1') reason equals: #placement.
-	decider ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	decider ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	self assert: (decider decisionFor: 'db-2') reason equals: #fallback.
 	self assert: (decider decisionFor: 'db-2') isLocal
 ]
@@ -188,18 +188,18 @@ RZRoutingDeciderTest >> testTheLoadSwitchBelongsToTheLoadPlacementItIsHanded [
 
 { #category : 'tests' }
 RZRoutingDeciderTest >> testTheNodesValuesDecideAsGivenOnesDo [
-	"A decider that was handed no host list, no own name and no ranker reads them
+	"A decider that was handed no host list, no own name and no ranking reads them
 	from the node, and decides as the one that was handed the same."
 
 	| given fromNode endpoint |
 	endpoint := self member: 'node2' busy: 4.
 	given := decider
-		         ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' ));
+		         ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' ));
 		         decisionFor: 'db-2'.
 	node
 		hostNames: #( 'node1' 'node2' 'node3' );
 		ownHostName: 'node1';
-		ranker: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+		ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
 	fromNode := RZRoutingDecider new
 		            node: node;
 		            serviceName: 'apptive-base';
@@ -216,9 +216,21 @@ RZRoutingDeciderTest >> testTheNodesValuesDecideAsGivenOnesDo [
 RZRoutingDeciderTest >> testTheRankIsAskedForTheDatabaseInQuestion [
 	| ranking |
 	ranking := RZScriptedRanking answering: #( 'node1' 'node2' ).
-	decider ranker: ranking.
+	decider ranking: ranking.
 	decider decisionFor: 'db-77'.
 	self assert: ranking lastKey equals: 'db-77'
+]
+
+{ #category : 'tests' }
+RZRoutingDeciderTest >> testTheSetterApptiveCommonStillCallsReachesTheRanking [
+	"#ranker: is a forwarder to #ranking: until apptive-common is changed."
+
+	| ranking |
+	ranking := RZScriptedRanking answering: #( 'node1' 'node2' ).
+	decider ranker: ranking.
+	self assert: decider ranking == ranking.
+	decider decisionFor: 'db-78'.
+	self assert: ranking lastKey equals: 'db-78'
 ]
 
 { #category : 'tests' }
@@ -227,7 +239,7 @@ RZRoutingDeciderTest >> testValuesThatWereGivenWinOverTheNodes [
 	node
 		hostNames: #( 'other' );
 		ownHostName: 'other'.
-	node ranker: (RZScriptedRanking answering: #( 'other' )).
+	node ranking: (RZScriptedRanking answering: #( 'other' )).
 	self assert: (decider decisionFor: 'db-1') reason equals: #placement.
 	self assert: (decider decisionFor: 'db-1') rankOneHost equals: 'node1'
 ]
