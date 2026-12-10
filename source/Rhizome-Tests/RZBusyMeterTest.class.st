@@ -132,21 +132,6 @@ RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
 ]
 
 { #category : 'tests' }
-RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
-	"Every other source is at 0 here and the value is 0; the databases say nothing
-	and drop out, and nothing is made of them."
-
-	requests := 500.
-	meter measureAt: now + 1.
-	meter level: #databases read: [ nil ] limit: [ 150 ].
-	now := now + 10000000.
-	idle := idle + 10000000.
-	self assert: (meter measureAt: now) notNil.
-	self assert: (meter valueOf: #databases) isNil.
-	self assert: (meter valueOf: #requests) equals: 0
-]
-
-{ #category : 'tests' }
 RZBusyMeterTest >> testASourceOfTheSameNameReplacesTheOldOne [
 
 	meter level: #databases read: [ 15 ] limit: [ 150 ].
