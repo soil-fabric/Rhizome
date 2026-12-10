@@ -101,24 +101,6 @@ RZBusyMeterTest >> testARateThatLostItsReadingStartsOverAfterwards [
 ]
 
 { #category : 'tests' }
-RZBusyMeterTest >> testARateThatLostItsReadingStartsOverAfterwards [
-	"A counter that answered nil has no reading to grow from in the next window: it
-	drops out of that one as well, instead of growing from nothing."
-
-	| available |
-	available := true.
-	meter rate: #requests read: [ available ifTrue: [ requests ] ] limit: [ 100 ].
-	available := false.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 0.
-	self assert: (meter valueOf: #requests) isNil.
-	available := true.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 900.
-	self assert: (meter valueOf: #requests) isNil.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 500.
-	self assert: (meter valueOf: #requests) equals: 5
-]
-
-{ #category : 'tests' }
 RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
 	"Every other source is at 0 here and the value is 0; the databases say nothing
 	and drop out, and nothing is made of them."
@@ -127,21 +109,6 @@ RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
 	self
 		assert: (self closeWindowTakingSeconds: 10 idleGrewBy: 10000000 requestsGrewBy: 0)
 		equals: 0.
-	self assert: (meter valueOf: #databases) isNil.
-	self assert: (meter valueOf: #requests) equals: 0
-]
-
-{ #category : 'tests' }
-RZBusyMeterTest >> testAReadingOfNilDropsTheSourceAndIsNotZero [
-	"Every other source is at 0 here and the value is 0; the databases say nothing
-	and drop out, and nothing is made of them."
-
-	requests := 500.
-	meter measureAt: now + 1.
-	meter level: #databases read: [ nil ] limit: [ 150 ].
-	now := now + 10000000.
-	idle := idle + 10000000.
-	self assert: (meter measureAt: now) notNil.
 	self assert: (meter valueOf: #databases) isNil.
 	self assert: (meter valueOf: #requests) equals: 0
 ]
