@@ -79,9 +79,23 @@ RZNode >> configureFrom: aDictionary [
 	- 'hosts': the machines of the deployment, a collection of names or one line
 	  with the names separated by commas; see #hostNames.
 	- 'freshness': seconds, how recently a member must have been heard from to
-	  count; see #freshness."
+	  count; see #freshness.
+	- 'gossipProtocol': which protocol the gossiper speaks, 'legacy' or
+	  'scuttlebutt' (Gossiper>>protocolName:). Absent, the gossiper keeps the one it
+	  has, which is legacy until it is told. An unknown name is an error here.
+	- 'cluster': the cluster the gossiper belongs to (Gossiper>>cluster:), a string.
+	  The legacy protocol does not name it; scuttlebutt throws away what names
+	  another.
+	The last two need a gossiper and have to be set before it runs."
 
-	| seedNames hostList seconds |
+	| seedNames hostList seconds protocolName clusterName |
+	protocolName := self textFrom: (aDictionary at: 'gossipProtocol' ifAbsent: [ nil ]).
+	clusterName := self textFrom: (aDictionary at: 'cluster' ifAbsent: [ nil ]).
+	(protocolName isNil and: [ clusterName isNil ]) ifFalse: [
+		gossiper ifNil: [
+			^ self error: 'a gossip protocol or cluster was configured, but this node has no gossiper' ].
+		protocolName ifNotNil: [ gossiper protocolName: protocolName asSymbol ].
+		clusterName ifNotNil: [ gossiper cluster: clusterName ] ].
 	seedNames := self namesFrom: (aDictionary at: 'seeds' ifAbsent: [ nil ]).
 	seedNames isEmpty ifFalse: [
 		gossiper ifNil: [ ^ self error: 'seeds were configured, but this node has no gossiper' ].
@@ -309,6 +323,19 @@ RZNode >> startGossiping [
 { #category : '*Rhizome-Discovery' }
 RZNode >> stopGossiping [
 	gossiper ifNotNil: [ gossiper stop ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> textFrom: anObject [
+	"A single value of a configuration as trimmed text, or nil where there is none:
+	absent, null or empty."
+
+	| text |
+	anObject ifNil: [ ^ nil ].
+	text := anObject asString trimBoth.
+	^ text isEmpty
+		  ifTrue: [ nil ]
+		  ifFalse: [ text ]
 ]
 
 { #category : '*Rhizome-Discovery' }

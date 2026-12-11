@@ -60,7 +60,7 @@ BaselineOfRhizome >> gossip: spec [
 
 	spec baseline: 'Gossip' with: [ 
 		spec 
-			repository: 'github://soil-fabric/Gossip:29339ef201f617b5f8fac7fe338e9194a5b51d25/source';
+			repository: 'github://soil-fabric/Gossip:46510a8b6d09fd58b8630b18e1d54f6e13a945ce/source';
 			loads: #('Runtime') ].
 	"And the test side, for the one package here that tests against gossip:
 	GossipManualClock is a test double and lives in Gossip-Tests, which the

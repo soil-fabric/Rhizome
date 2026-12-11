@@ -45,6 +45,7 @@ RZDiscoverySimulationTest >> addNodeNamed: aSymbol port: anInteger gossipPort: g
 	node offers: aType at: '10.10.0.' , anInteger printString , ':' , anInteger printString.
 	gossiper := DevsGossiper new
 		port: gossipPort;
+		protocolName: self gossipProtocolName;
 		devsServer: server;
 		yourself.
 	"Its own clock, driven by the model rather than by the wall clock."
@@ -79,6 +80,14 @@ RZDiscoverySimulationTest >> at: aTime do: aBlock [
 { #category : 'accessing' }
 RZDiscoverySimulationTest >> clockOf: aSymbol [
 	^ clocks at: aSymbol
+]
+
+{ #category : 'accessing' }
+RZDiscoverySimulationTest >> gossipProtocolName [
+	"The protocol the gossipers of the simulation speak. A subclass names another
+	and runs the same tests with it."
+
+	^ #legacy
 ]
 
 { #category : 'accessing' }
