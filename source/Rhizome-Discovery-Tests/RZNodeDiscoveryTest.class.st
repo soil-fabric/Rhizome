@@ -15,6 +15,14 @@ Class {
 	#package : 'Rhizome-Discovery-Tests'
 }
 
+{ #category : 'accessing' }
+RZNodeDiscoveryTest >> gossipProtocolName [
+	"The protocol of the gossiper under test. A subclass names another and runs the
+	same tests with it."
+
+	^ #legacy
+]
+
 { #category : 'running' }
 RZNodeDiscoveryTest >> setUp [
 	super setUp.
@@ -22,7 +30,10 @@ RZNodeDiscoveryTest >> setUp [
 	node := RZLocalNode port: 4850.
 	host addNode: node.
 	node offers: 'apptive-base' at: '10.10.0.6:3601'.
-	gossiper := Gossiper new port: 9001; yourself.
+	gossiper := Gossiper new
+		            port: 9001;
+		            protocolName: self gossipProtocolName;
+		            yourself.
 	node gossiper: gossiper.
 	"A gossiper knows nobody, not even itself, until it first touches its own state."
 	gossiper localEndpointState

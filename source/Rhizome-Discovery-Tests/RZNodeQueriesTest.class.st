@@ -107,6 +107,35 @@ RZNodeQueriesTest >> testConfigureFromTakesHostsAsACollection [
 ]
 
 { #category : 'tests' }
+RZNodeQueriesTest >> testConfigureFromHandsTheProtocolAndTheClusterToTheGossiper [
+
+	node configureFrom: (Dictionary newFrom: {
+				 'gossipProtocol' -> 'scuttlebutt'.
+				 'cluster' -> 'alpha' }).
+	self assert: node gossiper protocolName equals: #scuttlebutt.
+	self assert: node gossiper cluster equals: 'alpha'
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testConfigureFromKeepsTheLegacyProtocolWhenNoneIsNamed [
+
+	node configureFrom: (Dictionary newFrom: {
+				 'gossipProtocol' -> nil.
+				 'cluster' -> ' ' }).
+	self assert: node gossiper protocolName equals: #legacy.
+	self assert: node gossiper cluster equals: node gossiper defaultCluster
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testConfigureFromRefusesAnUnknownProtocol [
+
+	self
+		should: [ node configureFrom: (Dictionary newFrom: { 'gossipProtocol' -> 'gossipy' }) ]
+		raise: Error.
+	self assert: node gossiper protocolName equals: #legacy
+]
+
+{ #category : 'tests' }
 RZNodeQueriesTest >> testConfigureFromWithNothingInItChangesNothing [
 
 	| seeds |
