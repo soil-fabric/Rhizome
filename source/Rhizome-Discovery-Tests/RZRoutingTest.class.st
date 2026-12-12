@@ -22,15 +22,15 @@ Class {
 RZRoutingTest >> member: aHostName busy: aNumber [
 	"Another image on that machine, heard of just now; its endpoint is returned."
 
-	| state endpoint |
+	| endpoint |
 	port := port + 1.
 	endpoint := GossipEndpoint address: #[ 127 0 0 1 ] port: port.
-	state := gossiper endpoints newEndpointStateFor: endpoint.
-	state
-		applicationStateAt: (RZNode serviceKeyFor: 'apptive-base')
-		put: aHostName , ':' , port asString.
-	state applicationStateAt: RZNode busyKey put: aNumber.
-	state seenAt: gossiper clock now.
+	gossiper
+		recordMember: endpoint
+		values: {
+				(RZNode serviceKeyFor: 'apptive-base') -> (aHostName , ':' , port asString).
+				(RZNode busyKey -> aNumber) } asDictionary
+		seenAt: gossiper clock now.
 	^ aHostName , ':' , port asString
 ]
 
@@ -42,7 +42,10 @@ RZRoutingTest >> setUp [
 		address: #[ 127 0 0 1 ];
 		port: 9001;
 		yourself.
-	gossiper localEndpointState seenAt: gossiper clock now.
+	gossiper
+		recordMember: gossiper localEndpoint
+		values: Dictionary new
+		seenAt: gossiper clock now.
 	gossiper
 		stateAt: (RZNode serviceKeyFor: 'apptive-base')
 		put: 'node1:3601'.

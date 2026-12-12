@@ -20,20 +20,20 @@ RZDiscoveryTest >> member: anEndpoint offers: aServiceName [
 	what a delta leaves behind. The endpoint it serves it at is written as the
 	deployment would write it, and is deliberately not the gossip endpoint."
 
-	(gossiper endpoints newEndpointStateFor: anEndpoint)
-		applicationStateAt: (RZNode serviceKeyFor: aServiceName)
-		put: '10.10.0.1:3601'.
+	gossiper
+		recordMember: anEndpoint
+		values: { (RZNode serviceKeyFor: aServiceName) -> '10.10.0.1:3601' } asDictionary
+		seenAt: nil.
 	^ anEndpoint
 ]
 
 { #category : 'running' }
 RZDiscoveryTest >> member: anEndpoint hasOpen: aDictionaryOfIdsAndRoles [
 
-	(gossiper endpoints
-		 endpointStateAt: anEndpoint
-		 ifAbsent: [ gossiper endpoints newEndpointStateFor: anEndpoint ])
-		applicationStateAt: RZNode openDatabasesKey
-		put: aDictionaryOfIdsAndRoles.
+	gossiper
+		recordMember: anEndpoint
+		values: { RZNode openDatabasesKey -> aDictionaryOfIdsAndRoles } asDictionary
+		seenAt: nil.
 	^ anEndpoint
 ]
 
@@ -41,11 +41,10 @@ RZDiscoveryTest >> member: anEndpoint hasOpen: aDictionaryOfIdsAndRoles [
 RZDiscoveryTest >> member: anEndpoint publishedTheOldList: aCollectionOfIds [
 	"What an image from before the role puts on the air: a plain list."
 
-	(gossiper endpoints
-		 endpointStateAt: anEndpoint
-		 ifAbsent: [ gossiper endpoints newEndpointStateFor: anEndpoint ])
-		applicationStateAt: RZNode openDatabasesKey
-		put: aCollectionOfIds asArray.
+	gossiper
+		recordMember: anEndpoint
+		values: { RZNode openDatabasesKey -> aCollectionOfIds asArray } asDictionary
+		seenAt: nil.
 	^ anEndpoint
 ]
 
@@ -63,9 +62,12 @@ RZDiscoveryTest >> setUp [
 		seedNodes: { GossipEndpoint address: #[127 0 0 1] port: 9002 };
 		yourself.
 	"A gossiper registers its own endpoint state the first time it does anything -
-	gossip, stateAt:put: and friends all go through localEndpointState. Without
-	that first touch it knows nobody at all, not even itself."
-	gossiper localEndpointState.
+	gossip, stateAt:put: and friends all go through it. Without that first touch it
+	knows nobody at all, not even itself."
+	gossiper
+		recordMember: gossiper localEndpoint
+		values: Dictionary new
+		seenAt: nil.
 	discovery := RZDiscovery on: gossiper
 ]
 
@@ -76,7 +78,7 @@ RZDiscoveryTest >> testAMemberThatSaidNothingOffersNothing [
 
 	| other |
 	other := self otherOn: 9002.
-	gossiper endpoints newEndpointStateFor: other.
+	gossiper recordMember: other values: Dictionary new seenAt: nil.
 	self assert: (discovery includesMember: other).
 	self assertEmpty: (discovery servicesOf: other)
 ]
@@ -96,13 +98,22 @@ RZDiscoveryTest >> testCandidatesAreTheFreshMembersOnThatMachineWithTheirBusyVal
 	elsewhere := self otherOn: 9005.
 	{ near. stale. silent. elsewhere } do: [ :each |
 		self member: each offers: 'apptive-base'.
-		(gossiper endpoints endpointStateAt: each) seenAt: gossiper clock now ].
-	(gossiper endpoints endpointStateAt: stale) seenAt: gossiper clock now - 40 seconds.
-	(gossiper endpoints endpointStateAt: near)
-		applicationStateAt: RZNode busyKey put: 2.
-	(gossiper endpoints endpointStateAt: elsewhere)
-		applicationStateAt: (RZNode serviceKeyFor: 'apptive-base')
-		put: '10.10.0.2:3601'.
+		gossiper
+			recordMember: each
+			values: Dictionary new
+			seenAt: gossiper clock now ].
+	gossiper
+		recordMember: stale
+		values: Dictionary new
+		seenAt: gossiper clock now - 40 seconds.
+	gossiper
+		recordMember: near
+		values: { RZNode busyKey -> 2 } asDictionary
+		seenAt: gossiper clock now.
+	gossiper
+		recordMember: elsewhere
+		values: { (RZNode serviceKeyFor: 'apptive-base') -> '10.10.0.2:3601' } asDictionary
+		seenAt: gossiper clock now.
 	self
 		assert: (discovery
 				 candidatesServing: 'apptive-base'
@@ -132,7 +143,7 @@ RZDiscoveryTest >> testLearnedEndpointBecomesAMember [
 	| other |
 	other := GossipEndpoint address: #[127 0 0 1] port: 9002.
 	self deny: (discovery includesMember: other).
-	gossiper endpoints newEndpointStateFor: other.
+	gossiper recordMember: other values: Dictionary new seenAt: nil.
 	self assert: (discovery includesMember: other).
 	self assert: discovery size equals: 2
 ]
@@ -188,7 +199,7 @@ RZDiscoveryTest >> testAMemberThatSaidNothingHasNothingOpen [
 
 	| other |
 	other := self otherOn: 9002.
-	gossiper endpoints newEndpointStateFor: other.
+	gossiper recordMember: other values: Dictionary new seenAt: nil.
 	self assertEmpty: (discovery openDatabasesOf: other)
 ]
 

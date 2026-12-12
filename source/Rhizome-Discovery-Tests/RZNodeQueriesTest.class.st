@@ -25,23 +25,24 @@ RZNodeQueriesTest >> member: aGossipPort on: aHostName busy: aNumber [
 { #category : 'running' }
 RZNodeQueriesTest >> member: aGossipPort on: aHostName busy: aNumber heardAgo: aDuration [
 
-	| endpoint state |
+	| endpoint |
 	endpoint := GossipEndpoint address: #[ 127 0 0 1 ] port: aGossipPort.
-	state := gossiper endpoints newEndpointStateFor: endpoint.
-	state
-		applicationStateAt: (RZNode serviceKeyFor: 'apptive-base')
-		put: aHostName , ':' , aGossipPort asString.
-	state applicationStateAt: RZNode busyKey put: aNumber.
-	state seenAt: gossiper clock now - aDuration.
+	gossiper
+		recordMember: endpoint
+		values: {
+				(RZNode serviceKeyFor: 'apptive-base') -> (aHostName , ':' , aGossipPort asString).
+				(RZNode busyKey -> aNumber) } asDictionary
+		seenAt: gossiper clock now - aDuration.
 	^ endpoint
 ]
 
 { #category : 'running' }
 RZNodeQueriesTest >> member: anEndpoint opens: anId as: aRole [
 
-	(gossiper endpoints endpointStateAt: anEndpoint)
-		applicationStateAt: RZNode openDatabasesKey
-		put: (Dictionary newFrom: { anId -> aRole })
+	gossiper
+		recordMember: anEndpoint
+		values: { RZNode openDatabasesKey -> (Dictionary newFrom: { anId -> aRole }) } asDictionary
+		seenAt: nil
 ]
 
 { #category : 'running' }
@@ -53,7 +54,10 @@ RZNodeQueriesTest >> setUp [
 	gossiper := Gossiper new port: 9001; yourself.
 	node gossiper: gossiper.
 	"A gossiper knows nobody, not even itself, until it first touches its own state."
-	gossiper localEndpointState.
+	gossiper
+		recordMember: gossiper localEndpoint
+		values: Dictionary new
+		seenAt: nil.
 	node
 		hostNames: #( 'node1' 'node2' 'node3' );
 		ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' ))

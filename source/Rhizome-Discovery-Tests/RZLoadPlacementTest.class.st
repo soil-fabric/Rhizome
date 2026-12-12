@@ -28,16 +28,18 @@ RZLoadPlacementTest >> member: aHostName busy: aNumber seenSecondsAgo: seconds [
 	"Another image on that machine, last heard of that long ago; its endpoint for
 	the service is returned as it is published. A busy of nil publishes none."
 
-	| state endpoint |
+	| endpoint values |
 	port := port + 1.
 	endpoint := GossipEndpoint address: #[ 127 0 0 1 ] port: port.
-	state := gossiper endpoints newEndpointStateFor: endpoint.
-	state
-		applicationStateAt: (RZNode serviceKeyFor: 'apptive-base')
+	values := Dictionary new.
+	values
+		at: (RZNode serviceKeyFor: 'apptive-base')
 		put: aHostName , ':' , port asString.
-	aNumber ifNotNil: [
-		state applicationStateAt: RZNode busyKey put: aNumber ].
-	state seenAt: gossiper clock now - seconds seconds.
+	aNumber ifNotNil: [ values at: RZNode busyKey put: aNumber ].
+	gossiper
+		recordMember: endpoint
+		values: values
+		seenAt: gossiper clock now - seconds seconds.
 	^ aHostName , ':' , port asString
 ]
 
@@ -54,7 +56,10 @@ RZLoadPlacementTest >> setUp [
 		address: #[ 127 0 0 1 ];
 		port: 9001;
 		yourself.
-	gossiper localEndpointState seenAt: gossiper clock now.
+	gossiper
+		recordMember: gossiper localEndpoint
+		values: Dictionary new
+		seenAt: gossiper clock now.
 	gossiper
 		stateAt: (RZNode serviceKeyFor: 'apptive-base')
 		put: 'node1:3601'.

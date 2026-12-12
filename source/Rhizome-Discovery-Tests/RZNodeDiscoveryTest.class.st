@@ -36,7 +36,10 @@ RZNodeDiscoveryTest >> setUp [
 		            yourself.
 	node gossiper: gossiper.
 	"A gossiper knows nobody, not even itself, until it first touches its own state."
-	gossiper localEndpointState
+	gossiper
+		recordMember: gossiper localEndpoint
+		values: Dictionary new
+		seenAt: nil
 ]
 
 { #category : 'tests' }
@@ -65,7 +68,7 @@ RZNodeDiscoveryTest >> testAnnouncesNothingBesidesItsServices [
 
 	node announceServices.
 	self
-		assert: gossiper localEndpointState allStates applicationStates keys asArray
+		assert: (gossiper valuesWithKeyPrefix: '' atMember: gossiper localEndpoint) keys asArray
 		equals: (Array with: (RZNode serviceKeyFor: 'apptive-base'))
 ]
 
@@ -75,14 +78,14 @@ RZNodeDiscoveryTest >> testBusyIsPublishedUnderAKeyOfItsOwn [
 
 	| openVersion |
 	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #primary }).
-	openVersion := (gossiper localEndpointState applicationStateAt: RZNode openDatabasesKey) version.
+	openVersion := (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint).
 	node busy: 7.
 	self assert: (gossiper stateAt: RZNode busyKey) equals: 7.
 	self
-		assert: (gossiper localEndpointState applicationStateAt: RZNode openDatabasesKey) version
+		assert: (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint)
 		equals: openVersion.
 	self
-		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		assert: (gossiper versionOfKey: RZNode busyKey atMember: gossiper localEndpoint)
 		equals: openVersion + 1
 ]
 
@@ -179,14 +182,15 @@ RZNodeDiscoveryTest >> testReadsTheServicesAnotherNodeAnnounced [
 	"Never heard of, heard of but silent, and heard of with a service - three
 	answers, and the first two are the same empty one."
 
-	| other state |
+	| other |
 	other := GossipEndpoint address: (NetNameResolver addressForName: '127.0.0.2') port: 9001.
 	self assertEmpty: (node servicesOfMember: other).
-	state := gossiper endpoints newEndpointStateFor: other.
+	gossiper recordMember: other values: Dictionary new seenAt: nil.
 	self assertEmpty: (node servicesOfMember: other).
-	state
-		applicationStateAt: (RZNode serviceKeyFor: 'apptive-metabase')
-		put: '10.10.0.7:3800'.
+	gossiper
+		recordMember: other
+		values: { (RZNode serviceKeyFor: 'apptive-metabase') -> '10.10.0.7:3800' } asDictionary
+		seenAt: nil.
 	self
 		assert: ((node servicesOfMember: other) at: 'apptive-metabase')
 		equals: '10.10.0.7:3800'
@@ -253,12 +257,10 @@ RZNodeDiscoveryTest >> testAPromotionIsOneChange [
 
 	| version |
 	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #secondary }).
-	version := (gossiper localEndpointState applicationStateAt:
-		            RZNode openDatabasesKey) version.
+	version := (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint).
 	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #primary }).
 	self
-		assert: (gossiper localEndpointState applicationStateAt:
-				 RZNode openDatabasesKey) version
+		assert: (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint)
 		equals: version + 1.
 	self
 		assert: (node discovery roleOf: 'aaa' on: node gossipEndpoint)
@@ -269,14 +271,14 @@ RZNodeDiscoveryTest >> testAPromotionIsOneChange [
 RZNodeDiscoveryTest >> testSayingTheSameBusyTwiceMovesNothing [
 	| version |
 	node busy: 4.
-	version := (gossiper localEndpointState applicationStateAt: RZNode busyKey) version.
+	version := (gossiper versionOfKey: RZNode busyKey atMember: gossiper localEndpoint).
 	node busy: 4.
 	self
-		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		assert: (gossiper versionOfKey: RZNode busyKey atMember: gossiper localEndpoint)
 		equals: version.
 	node busy: 5.
 	self
-		assert: (gossiper localEndpointState applicationStateAt: RZNode busyKey) version
+		assert: (gossiper versionOfKey: RZNode busyKey atMember: gossiper localEndpoint)
 		equals: version + 1
 ]
 
@@ -288,12 +290,10 @@ RZNodeDiscoveryTest >> testSayingTheSameThingTwiceMovesNothing [
 
 	| version |
 	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #primary }).
-	version := (gossiper localEndpointState applicationStateAt:
-		            RZNode openDatabasesKey) version.
+	version := (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint).
 	node hasOpenDatabases: (Dictionary newFrom: { 'aaa' -> #primary }).
 	self
-		assert: (gossiper localEndpointState applicationStateAt:
-				 RZNode openDatabasesKey) version
+		assert: (gossiper versionOfKey: RZNode openDatabasesKey atMember: gossiper localEndpoint)
 		equals: version
 ]
 
