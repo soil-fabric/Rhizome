@@ -85,13 +85,10 @@ RZDiscovery >> busyOf: aGossipEndpoint [
 
 { #category : 'accessing' }
 RZDiscovery >> busyOf: aGossipEndpoint ifAbsent: aBlock [
-	| state |
-	state := gossiper endpoints
-		         endpointStateAt: aGossipEndpoint
-		         ifAbsent: [ ^ aBlock value ].
-	^ (state allStates applicationStates
-		   at: RZNode busyKey
-		   ifAbsent: [ ^ aBlock value ]) value
+	^ gossiper
+		  valueOfKey: RZNode busyKey
+		  atMember: aGossipEndpoint
+		  ifAbsent: aBlock
 ]
 
 { #category : 'accessing' }
@@ -200,13 +197,11 @@ RZDiscovery >> openDatabasesOf: aGossipEndpoint [
 	the air at once, and a reader that breaks on the older form would break on
 	exactly the members that have not been restarted yet."
 
-	| state published |
-	state := gossiper endpoints
-		         endpointStateAt: aGossipEndpoint
-		         ifAbsent: [ ^ Dictionary new ].
-	published := (state allStates applicationStates
-		              at: RZNode openDatabasesKey
-		              ifAbsent: [ ^ Dictionary new ]) value.
+	| published |
+	published := gossiper
+		             valueOfKey: RZNode openDatabasesKey
+		             atMember: aGossipEndpoint
+		             ifAbsent: [ ^ Dictionary new ].
 	published isDictionary ifTrue: [ ^ published ].
 	^ (published collect: [ :each | each -> nil ]) asDictionary
 ]
@@ -254,7 +249,7 @@ RZDiscovery >> hostsOfService: aServiceName within: aDuration [
 
 { #category : 'testing' }
 RZDiscovery >> includesMember: aGossipEndpoint [
-	^ gossiper endpoints includesKey: aGossipEndpoint
+	^ gossiper knowsMember: aGossipEndpoint
 ]
 
 { #category : 'accessing' }
@@ -283,7 +278,7 @@ RZDiscovery >> lastSeen: aGossipEndpoint [
 	reachability. And while a member is cut off from everyone, the timestamp may
 	still move once more, when a third party delivers a heartbeat this image had not
 	caught up on yet; after that it stands still."
-	^ (gossiper endpoints endpointStateAt: aGossipEndpoint ifAbsent: [ ^ nil ]) lastSeen
+	^ gossiper lastSeenOfMember: aGossipEndpoint
 ]
 
 { #category : 'accessing' }
@@ -294,7 +289,7 @@ RZDiscovery >> localMember [
 { #category : 'accessing' }
 RZDiscovery >> members [
 	"Every endpoint this image has heard of, its own included."
-	^ gossiper endpoints keys
+	^ gossiper memberEndpoints
 ]
 
 { #category : 'accessing' }
@@ -336,14 +331,12 @@ RZDiscovery >> servicesOf: aGossipEndpoint [
 	Read by the namespace rather than by a fixed set of keys: which services exist is
 	not something this has to know, and a name nobody here recognises still arrives."
 
-	| state services |
+	| services |
 	services := Dictionary new.
-	state := gossiper endpoints
-		         endpointStateAt: aGossipEndpoint
-		         ifAbsent: [ ^ services ].
-	state allStates applicationStates keysAndValuesDo: [ :key :each |
-		(RZNode isServiceKey: key) ifTrue: [
-			services at: (RZNode serviceNameFrom: key) put: each value ] ].
+	(gossiper
+		 valuesWithKeyPrefix: RZNode servicePrefix
+		 atMember: aGossipEndpoint) keysAndValuesDo: [ :key :value |
+		services at: (RZNode serviceNameFrom: key) put: value ].
 	^ services
 ]
 

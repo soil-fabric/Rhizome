@@ -36,10 +36,11 @@ RZNode >> busy: anInteger [
 	| published |
 	(anInteger isInteger and: [ anInteger between: 0 and: 10 ]) ifFalse: [
 		^ self error: 'busy is a whole number from 0 to 10, not ' , anInteger printString ].
-	published := gossiper localEndpointState allStates applicationStates
-		             at: self class busyKey
+	published := gossiper
+		             valueOfKey: self class busyKey
+		             atMember: gossiper localEndpoint
 		             ifAbsent: [ nil ].
-	(published notNil and: [ published value = anInteger ]) ifTrue: [ ^ self ].
+	(published notNil and: [ published = anInteger ]) ifTrue: [ ^ self ].
 	gossiper stateAt: self class busyKey put: anInteger
 ]
 
