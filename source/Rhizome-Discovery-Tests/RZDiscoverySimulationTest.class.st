@@ -232,6 +232,52 @@ RZDiscoverySimulationTest >> testLastSeenStandsStillWhileAMemberIsCutOffAndMoves
 ]
 
 { #category : 'tests' }
+RZDiscoverySimulationTest >> testOpeningClosingAndAChangeOfRoleArriveAtTheReadersWithLoss [
+	"What the first node says about its databases, over the wire and with datagrams
+	lost: opened, then one closed, one in another role and one more opened. Every
+	other node reads at the end what the first said, and the same whichever
+	protocol the gossipers speak. The readings in between are taken from inside the
+	run, so that the test says that the first state arrived before the second was
+	said and not only the happy end."
+
+	| first afterTheOpening |
+	self router
+		dropNextNMessagesBetween: '9001' and: '9002' count: 4;
+		dropNextNMessagesBetween: '9001' and: '9003' count: 4.
+	self at: 50 do: [
+		(self node: #node1) hasOpenDatabases: (Dictionary newFrom: {
+				 ('aaa' -> #primary).
+				 ('bbb' -> #secondary) }) ].
+	self at: 250 do: [
+		afterTheOpening := (self node: #node2) discovery
+			                   openDatabasesOf: (self node: #node1) gossipEndpoint ].
+	self at: 260 do: [
+		self router
+			dropNextNMessagesBetween: '9001' and: '9002' count: 4;
+			dropNextNMessagesBetween: '9001' and: '9003' count: 4.
+		(self node: #node1) hasOpenDatabases: (Dictionary newFrom: {
+				 ('aaa' -> #secondary).
+				 ('ccc' -> #primary) }) ].
+	self runSimulationFor: 600.
+	first := (self node: #node1) gossipEndpoint.
+	self
+		assert: afterTheOpening
+		equals: (Dictionary newFrom: {
+					 ('aaa' -> #primary).
+					 ('bbb' -> #secondary) }).
+	#( #node2 #node3 ) do: [ :each | | discovery |
+		discovery := (self node: each) discovery.
+		self
+			assert: (discovery openDatabasesOf: first)
+			equals: (Dictionary newFrom: {
+						 ('aaa' -> #secondary).
+						 ('ccc' -> #primary) }).
+		self assert: (discovery roleOf: 'aaa' on: first) equals: #secondary.
+		self deny: (discovery holdsDatabase: 'bbb' on: first).
+		self assert: (discovery membersWithDatabaseOpen: 'ccc') size equals: 1 ]
+]
+
+{ #category : 'tests' }
 RZDiscoverySimulationTest >> testTypesConvergeAfterAPartitionHeals [
 	"One node cut off from both others, and the partition taken back while the run
 	is still going: nobody restarts anything, and the cluster closes over it again.
