@@ -20,3 +20,25 @@ RZDiscoveryScuttlebuttSimulationTest >> gossipProtocolName [
 
 	^ #scuttlebutt
 ]
+
+{ #category : 'tests' }
+RZDiscoveryScuttlebuttSimulationTest >> testTheRoleComesBackAsTheSymbolAfterAnEncodedDatagram [
+	"The role is the Symbol #primary, and no datagram had carried a Symbol before:
+	it is encoded by DevsGossiper, travels as bytes, is decoded and applied at the
+	other gossiper. What the reader gets back is a Symbol, and it is equal to
+	RZNode primaryRole whichever side of the comparison it stands on, so the role
+	travels as it is and the reader does not compare Strings."
+
+	| role |
+	(self node: #node1) gossiper
+		stateAt: (RZNode databaseKeyFor: 'aaa')
+		put: RZNode primaryRole.
+	self runSimulationFor: 200.
+	role := (self node: #node2) discovery
+		        roleOf: 'aaa'
+		        on: (self node: #node1) gossipEndpoint.
+	self assert: role isSymbol.
+	self assert: role equals: RZNode primaryRole.
+	self assert: RZNode primaryRole equals: role.
+	self assert: role == RZNode primaryRole
+]

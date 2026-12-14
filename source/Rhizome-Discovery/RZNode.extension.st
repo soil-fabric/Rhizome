@@ -357,6 +357,30 @@ RZNode class >> openDatabasesKey [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode class >> databaseIdFrom: aKey [
+	"The id of the database a key under #databasePrefix names."
+
+	^ aKey allButFirst: self databasePrefix size
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> databaseKeyFor: anId [
+	"The key one open database is published under, the role it is played in as the
+	value."
+
+	^ self databasePrefix , anId
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> databasePrefix [
+	"The namespace open databases are published under, one key each, beside
+	#servicePrefix and for the same reason. It does not begin #openDatabasesKey:
+	'databases.open' differs from it in the ninth character."
+
+	^ 'database.'
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode class >> isServiceKey: aString [
 	^ aString beginsWith: self servicePrefix
 ]
