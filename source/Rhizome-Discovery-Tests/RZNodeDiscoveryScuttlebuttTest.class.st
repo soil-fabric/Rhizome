@@ -103,6 +103,27 @@ RZNodeDiscoveryScuttlebuttTest >> testWithNothingOpenItSaysSo [
 	self deny: (node discovery holdsDatabase: 'aaa' on: node gossipEndpoint)
 ]
 
+{ #category : 'tests' }
+RZNodeDiscoveryScuttlebuttTest >> testWithdrawingAServiceDependsOnTheProtocol [
+	"With this protocol it can: the service leaves #services and its key is
+	deleted, so that a reader finds it absent; announcing again does not bring it
+	back."
+
+	node offers: 'apptive-account' at: '10.10.0.6:3602'.
+	node announceServices.
+	node withdraws: 'apptive-base'.
+	self deny: (node services includesKey: 'apptive-base').
+	self
+		assert: (node servicesOfMember: node gossipEndpoint) keys asArray
+		equals: #( 'apptive-account' ).
+	self assertEmpty: (node discovery membersOffering: 'apptive-base').
+	node announceServices.
+	self assertEmpty: (node discovery membersOffering: 'apptive-base').
+	node withdraws: 'apptive-base'.
+	node withdraws: 'never-offered'.
+	self assert: (node discovery membersOffering: 'apptive-account') size equals: 1
+]
+
 { #category : 'accessing' }
 RZNodeDiscoveryScuttlebuttTest >> versionOfDatabase: anId [
 	"The version of the key an open database is said under."

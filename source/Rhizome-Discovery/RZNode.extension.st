@@ -9,10 +9,11 @@ RZNode >> announceServices [
 	its own version and a partial delta then travels only the service that moved. A
 	list would travel whole, every time.
 
-	Whether a key can be taken back depends on the protocol of the gossiper
-	(#canRemoveKeys). With the legacy protocol it cannot: a service that stops being
-	offered stands until the image restarts and its new incarnation replaces the
-	state wholesale. While one container is one service, that case does not arise."
+	A service that stops being offered is taken back with #withdraws:, where the
+	protocol of the gossiper can delete a key (#canRemoveKeys). With the legacy
+	protocol it cannot: the service stands until the image restarts and its new
+	incarnation replaces the state wholesale. While one container is one service,
+	that case does not arise."
 
 	self services keysAndValuesDo: [ :name :endpoint |
 		gossiper stateAt: (self class serviceKeyFor: name) put: endpoint ]
@@ -355,6 +356,25 @@ RZNode >> startGossiping [
 { #category : '*Rhizome-Discovery' }
 RZNode >> stopGossiping [
 	gossiper ifNotNil: [ gossiper stop ]
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> withdraws: aServiceName [
+	"The counterpart to #offers:at:: this node no longer serves that service. It is
+	taken out of #services and, with a gossiper, its key is deleted, so that the
+	others read it as absent. Where the protocol of the gossiper cannot delete a key
+	(the legacy protocol) this signals as Gossiper>>removeStateAt: does, and the
+	service stays as it was, offered and announced: saying less than the truth to
+	some and more to others would be worse than saying nothing.
+
+	Nothing calls this yet: a container is one service, and what happens when an
+	image shuts down - withdrawing its services and databases, and speaking a few
+	rounds more so that the deletions arrive - belongs to an orderly leave, which is
+	the failure detector's business."
+
+	gossiper ifNotNil: [
+		gossiper removeStateAt: (self class serviceKeyFor: aServiceName) ].
+	self services removeKey: aServiceName ifAbsent: [  ]
 ]
 
 { #category : '*Rhizome-Discovery' }

@@ -22,6 +22,21 @@ RZDiscoveryScuttlebuttSimulationTest >> gossipProtocolName [
 ]
 
 { #category : 'tests' }
+RZDiscoveryScuttlebuttSimulationTest >> testAWithdrawnServiceIsGoneAtTheOthersOverTheWire [
+
+	| before |
+	self at: 100 do: [
+		before := (self node: #node2) servicesOfMember: (self node: #node1) gossipEndpoint.
+		(self node: #node1) withdraws: #base ].
+	self runSimulationFor: 300.
+	self assert: before keys asArray equals: #( 'base' ).
+	#( #node2 #node3 ) do: [ :each |
+		self
+			assertEmpty: ((self node: each) servicesOfMember: (self node: #node1) gossipEndpoint) ].
+	self assertEmpty: (self node: #node1) services
+]
+
+{ #category : 'tests' }
 RZDiscoveryScuttlebuttSimulationTest >> testTheRoleComesBackAsTheSymbolAfterAnEncodedDatagram [
 	"The role is the Symbol #primary, and no datagram had carried a Symbol before:
 	it is encoded by DevsGossiper, travels as bytes, is decoded and applied at the
