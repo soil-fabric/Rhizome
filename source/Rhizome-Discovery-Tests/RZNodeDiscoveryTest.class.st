@@ -240,6 +240,17 @@ RZNodeDiscoveryTest >> testTheDiscoveryReadsItBack [
 ]
 
 { #category : 'tests' }
+RZNodeDiscoveryTest >> testWithdrawingAServiceDependsOnTheProtocol [
+	"The legacy protocol cannot delete a key; withdrawing says so and leaves the
+	service as it was."
+
+	node announceServices.
+	self should: [ node withdraws: 'apptive-base' ] raise: Error.
+	self assert: (node services includesKey: 'apptive-base').
+	self assert: (node servicesOfMember: node gossipEndpoint) keys asArray equals: #( 'apptive-base' )
+]
+
+{ #category : 'tests' }
 RZNodeDiscoveryTest >> testWithNothingOpenItSaysSo [
 	"An empty answer is an answer. It has to be published rather than left out, or
 	an image that closed its last database would keep looking as it did before."
