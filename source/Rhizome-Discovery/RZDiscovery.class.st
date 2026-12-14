@@ -154,7 +154,7 @@ RZDiscovery >> endpointsWithDatabaseOpen: anId serving: aServiceName within: aDu
 
 	| ranked |
 	ranked := ((self membersOffering: aServiceName within: aDuration) select: [ :each |
-		           (self openDatabasesOf: each) includesKey: anId ]) collect: [ :each |
+		           (self holdsDatabase: anId on: each) ]) collect: [ :each |
 		          | primary |
 		          primary := (self roleOf: anId on: each) = RZNode primaryRole.
 		          { primary ifTrue: [ 0 ] ifFalse: [ 1 ]. self busyOf: each.
@@ -182,8 +182,7 @@ RZDiscovery >> membersWithDatabaseOpen: anId [
 	worth seeing, and seeing it means asking #roleOf:on: for each, not counting the
 	members here."
 
-	^ self members select: [ :each |
-		  (self openDatabasesOf: each) includesKey: anId ]
+	^ self members select: [ :each | self holdsDatabase: anId on: each ]
 ]
 
 { #category : 'accessing' }
@@ -192,10 +191,34 @@ RZDiscovery >> openDatabasesOf: aGossipEndpoint [
 	while nothing has been heard from it - and empty is also the honest answer for a
 	member that holds none.
 
-	An older image publishes a plain list of ids, because the role came later. It is
-	read as ids with no role rather than being refused: during a rollout both are on
-	the air at once, and a reader that breaks on the older form would break on
-	exactly the members that have not been restarted yet."
+	A member says it in one of three forms, and this reads all of them, because it
+	does not know which protocol the other speaks and should not have to:
+	- one key per database under #databasePrefix, the role as the value: what a
+	  member whose gossiper can delete a key writes;
+	- one map under #openDatabasesKey, id -> role: what the others write;
+	- a plain list of ids under the same key, from before the role came later. It is
+	  read as ids with no role rather than being refused: during a rollout both are
+	  on the air at once, and a reader that breaks on the older form would break on
+	  exactly the members that have not been restarted yet.
+	A member writes only one of them. Where a member has more than one, a key wins
+	over the map for the database it names.
+
+	Reads every key of the member under the prefix. What is asked per call between
+	the services is #roleOf:on: and #holdsDatabase:on:, which ask for the one key."
+
+	| opened |
+	opened := (self publishedMapOf: aGossipEndpoint) copy.
+	(gossiper
+		 valuesWithKeyPrefix: RZNode databasePrefix
+		 atMember: aGossipEndpoint) keysAndValuesDo: [ :key :role |
+		opened at: (RZNode databaseIdFrom: key) put: role ].
+	^ opened
+]
+
+{ #category : 'accessing' }
+RZDiscovery >> publishedMapOf: aGossipEndpoint [
+	"What the member put under #openDatabasesKey as id -> role, the older list read
+	as ids with no role, and empty where there is nothing."
 
 	| published |
 	published := gossiper
@@ -214,9 +237,15 @@ RZDiscovery >> roleOf: anId on: aGossipEndpoint [
 
 	Read against RZRendezvousHashingStrategy>>hostNamesForKey: this is the
 	interesting answer: a member acting as primary for a database it is only ranked
-	second for has taken over, and that is not something any rank can tell you."
+	second for has taken over, and that is not something any rank can tell you.
 
-	^ (self openDatabasesOf: aGossipEndpoint) at: anId ifAbsent: [ nil ]
+	Asks the one key first and the map only then, so that it does not go through
+	every key of the member: it runs on every call between the services."
+
+	^ gossiper
+		  valueOfKey: (RZNode databaseKeyFor: anId)
+		  atMember: aGossipEndpoint
+		  ifAbsent: [ (self publishedMapOf: aGossipEndpoint) at: anId ifAbsent: [ nil ] ]
 ]
 
 { #category : 'accessing' }
@@ -245,6 +274,19 @@ RZDiscovery >> hostsOfService: aServiceName within: aDuration [
 	^ ((self membersOffering: aServiceName within: aDuration) collect: [ :each |
 		   self hostOfEndpoint: (self endpointOfService: aServiceName on: each) ])
 		  asSet asArray sort
+]
+
+{ #category : 'testing' }
+RZDiscovery >> holdsDatabase: anId on: aGossipEndpoint [
+	"Whether that member says it holds that database open, in whatever role, in any
+	of the three forms of #openDatabasesOf:. Asks the one key first, then the map;
+	see #roleOf:on:."
+
+	gossiper
+		valueOfKey: (RZNode databaseKeyFor: anId)
+		atMember: aGossipEndpoint
+		ifAbsent: [ ^ (self publishedMapOf: aGossipEndpoint) includesKey: anId ].
+	^ true
 ]
 
 { #category : 'testing' }
