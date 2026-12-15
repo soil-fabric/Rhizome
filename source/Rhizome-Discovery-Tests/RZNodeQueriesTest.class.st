@@ -41,7 +41,7 @@ RZNodeQueriesTest >> member: anEndpoint opens: anId as: aRole [
 
 	gossiper
 		recordMember: anEndpoint
-		values: { RZNode openDatabasesKey -> (Dictionary newFrom: { anId -> aRole }) } asDictionary
+		values: { (RZNode databaseKeyFor: anId) -> aRole } asDictionary
 		seenAt: nil
 ]
 
@@ -51,7 +51,10 @@ RZNodeQueriesTest >> setUp [
 	host := RZLocalHost name: #node1 address: '127.0.0.1'.
 	node := RZLocalNode port: 4850.
 	host addNode: node.
-	gossiper := Gossiper new port: 9001; yourself.
+	gossiper := Gossiper new
+		            port: 9001;
+		            protocolName: #scuttlebutt;
+		            yourself.
 	node gossiper: gossiper.
 	"A gossiper knows nobody, not even itself, until it first touches its own state."
 	gossiper
@@ -122,7 +125,9 @@ RZNodeQueriesTest >> testConfigureFromHandsTheProtocolAndTheClusterToTheGossiper
 
 { #category : 'tests' }
 RZNodeQueriesTest >> testConfigureFromKeepsTheLegacyProtocolWhenNoneIsNamed [
+	"What a gossiper that was not told a protocol has is asserted here: the default, so a gossiper of its own."
 
+	node gossiper: Gossiper new.
 	node configureFrom: (Dictionary newFrom: {
 				 'gossipProtocol' -> nil.
 				 'cluster' -> ' ' }).
@@ -132,7 +137,9 @@ RZNodeQueriesTest >> testConfigureFromKeepsTheLegacyProtocolWhenNoneIsNamed [
 
 { #category : 'tests' }
 RZNodeQueriesTest >> testConfigureFromRefusesAnUnknownProtocol [
+	"What a gossiper that was not told a protocol has is asserted here: the default, so a gossiper of its own."
 
+	node gossiper: Gossiper new.
 	self
 		should: [ node configureFrom: (Dictionary newFrom: { 'gossipProtocol' -> 'gossipy' }) ]
 		raise: Error.

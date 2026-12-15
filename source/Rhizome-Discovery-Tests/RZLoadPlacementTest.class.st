@@ -55,6 +55,7 @@ RZLoadPlacementTest >> setUp [
 	gossiper := Gossiper new
 		address: #[ 127 0 0 1 ];
 		port: 9001;
+		protocolName: #scuttlebutt;
 		yourself.
 	gossiper
 		recordMember: gossiper localEndpoint
