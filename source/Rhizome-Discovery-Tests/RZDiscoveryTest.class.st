@@ -28,16 +28,6 @@ RZDiscoveryTest >> member: anEndpoint offers: aServiceName [
 ]
 
 { #category : 'running' }
-RZDiscoveryTest >> member: anEndpoint hasOpen: aDictionaryOfIdsAndRoles [
-
-	gossiper
-		recordMember: anEndpoint
-		values: { RZNode openDatabasesKey -> aDictionaryOfIdsAndRoles } asDictionary
-		seenAt: nil.
-	^ anEndpoint
-]
-
-{ #category : 'running' }
 RZDiscoveryTest >> member: anEndpoint hasKeys: aDictionaryOfIdsAndRoles [
 	"What a member whose gossiper can delete a key puts on the air: one key per
 	open database, the role as the value."
@@ -47,17 +37,6 @@ RZDiscoveryTest >> member: anEndpoint hasKeys: aDictionaryOfIdsAndRoles [
 	aDictionaryOfIdsAndRoles keysAndValuesDo: [ :id :role |
 		values at: (RZNode databaseKeyFor: id) put: role ].
 	gossiper recordMember: anEndpoint values: values seenAt: nil.
-	^ anEndpoint
-]
-
-{ #category : 'running' }
-RZDiscoveryTest >> member: anEndpoint publishedTheOldList: aCollectionOfIds [
-	"What an image from before the role puts on the air: a plain list."
-
-	gossiper
-		recordMember: anEndpoint
-		values: { RZNode openDatabasesKey -> aCollectionOfIds asArray } asDictionary
-		seenAt: nil.
 	^ anEndpoint
 ]
 
@@ -73,6 +52,7 @@ RZDiscoveryTest >> setUp [
 		address: #[127 0 0 1];
 		port: 9001;
 		seedNodes: { GossipEndpoint address: #[127 0 0 1] port: 9002 };
+		protocolName: #scuttlebutt;
 		yourself.
 	"A gossiper registers its own endpoint state the first time it does anything -
 	gossip, stateAt:put: and friends all go through it. Without that first touch it
@@ -206,56 +186,6 @@ RZDiscoveryTest >> testTheEndpointOfAServiceIsWhereItSaidItIs [
 ]
 
 { #category : 'tests' }
-RZDiscoveryTest >> testAKeyAndTheMapOfOneMemberAreUnited [
-	"A member writes one form only, but a reader that sees both loses nothing, and
-	the key wins for the database it names."
-
-	| other |
-	other := self otherOn: 9002.
-	gossiper
-		recordMember: other
-		values: { RZNode openDatabasesKey -> (Dictionary newFrom: {
-					         ('aaa' -> #secondary).
-					         ('bbb' -> #primary) }).
-				(RZNode databaseKeyFor: 'aaa') -> #primary.
-				(RZNode databaseKeyFor: 'ccc') -> #secondary } asDictionary
-		seenAt: nil.
-	self
-		assert: (discovery openDatabasesOf: other)
-		equals: (Dictionary newFrom: {
-					 ('aaa' -> #primary).
-					 ('bbb' -> #primary).
-					 ('ccc' -> #secondary) }).
-	self assert: (discovery roleOf: 'aaa' on: other) equals: #primary.
-	self assert: (discovery roleOf: 'bbb' on: other) equals: #primary.
-	self assert: (discovery holdsDatabase: 'ccc' on: other)
-]
-
-{ #category : 'tests' }
-RZDiscoveryTest >> testAMemberIsUnderstoodInEachOfTheThreeForms [
-	"The list, the map and the keys: three members, and the reader asks the same
-	four questions of each."
-
-	| old map keys |
-	old := self member: (self otherOn: 9002) publishedTheOldList: #( 'aaa' ).
-	map := self
-		       member: (self otherOn: 9003)
-		       hasOpen: (Dictionary newFrom: { 'aaa' -> #primary }).
-	keys := self
-		        member: (self otherOn: 9004)
-		        hasKeys: (Dictionary newFrom: { 'aaa' -> #primary }).
-	{ old. map. keys } do: [ :each |
-		self assert: (discovery openDatabasesOf: each) keys asArray equals: #( 'aaa' ).
-		self assert: (discovery holdsDatabase: 'aaa' on: each).
-		self deny: (discovery holdsDatabase: 'zzz' on: each).
-		self assert: (discovery roleOf: 'zzz' on: each) isNil ].
-	self assert: (discovery roleOf: 'aaa' on: old) isNil.
-	self assert: (discovery roleOf: 'aaa' on: map) equals: #primary.
-	self assert: (discovery roleOf: 'aaa' on: keys) equals: #primary.
-	self assert: (discovery membersWithDatabaseOpen: 'aaa') size equals: 3
-]
-
-{ #category : 'tests' }
 RZDiscoveryTest >> testAKeyWithoutARoleIsStillOpen [
 	"nil is a value like any other: the database is held, in no role that was said."
 
@@ -278,6 +208,7 @@ RZDiscoveryTest >> testTheQuestionsPerCallAskForTheOneKeyAndDoNotScan [
 	gossiper := RZPrefixScanCountingGossiper new
 		            address: #[ 127 0 0 1 ];
 		            port: 9001;
+		            protocolName: #scuttlebutt;
 		            yourself.
 	gossiper
 		recordMember: gossiper localEndpoint
@@ -309,19 +240,6 @@ RZDiscoveryTest >> testAMemberThatSaidNothingHasNothingOpen [
 ]
 
 { #category : 'tests' }
-RZDiscoveryTest >> testAnImageFromBeforeTheRoleIsStillRead [
-	"During a rollout both forms are on the air. The older one is read as ids
-	without a role rather than refused, because a reader that breaks on it breaks on
-	exactly the members that have not been restarted yet."
-
-	| other |
-	other := self member: (self otherOn: 9002) publishedTheOldList: #( 'aaa' ).
-	self assert: (discovery openDatabasesOf: other) keys asArray equals: #( 'aaa' ).
-	self assert: (discovery membersWithDatabaseOpen: 'aaa') size equals: 1.
-	self assert: (discovery roleOf: 'aaa' on: other) isNil
-]
-
-{ #category : 'tests' }
 RZDiscoveryTest >> testAnUnknownMemberHasNothingOpen [
 
 	self assertEmpty: (discovery openDatabasesOf: (self otherOn: 9009))
@@ -332,7 +250,7 @@ RZDiscoveryTest >> testNobodyHoldsADatabaseThatIsNotOpenAnywhere [
 
 	self
 		member: (self otherOn: 9002)
-		hasOpen: (Dictionary newFrom: { 'aaa' -> #primary }).
+		hasKeys: (Dictionary newFrom: { 'aaa' -> #primary }).
 	self assertEmpty: (discovery membersWithDatabaseOpen: 'zzz').
 	self assert: (discovery roleOf: 'zzz' on: (self otherOn: 9002)) isNil
 ]
@@ -349,10 +267,10 @@ RZDiscoveryTest >> testSeveralMembersCanHoldOneDatabaseOpen [
 
 	self
 		member: (self otherOn: 9002)
-		hasOpen: (Dictionary newFrom: { 'bbb' -> #primary }).
+		hasKeys: (Dictionary newFrom: { 'bbb' -> #primary }).
 	self
 		member: (self otherOn: 9003)
-		hasOpen: (Dictionary newFrom: { 'bbb' -> #secondary }).
+		hasKeys: (Dictionary newFrom: { 'bbb' -> #secondary }).
 	self assert: (discovery membersWithDatabaseOpen: 'bbb') size equals: 2.
 	self
 		assert: (discovery roleOf: 'bbb' on: (self otherOn: 9002))
@@ -368,7 +286,7 @@ RZDiscoveryTest >> testTheDatabasesOfAMemberAreWhatItSaid [
 	| other |
 	other := self
 		         member: (self otherOn: 9002)
-		         hasOpen: (Dictionary newFrom: {
+		         hasKeys: (Dictionary newFrom: {
 					         ('aaa' -> #primary).
 					         ('bbb' -> #secondary) }).
 	self
