@@ -124,14 +124,14 @@ RZNodeQueriesTest >> testConfigureFromHandsTheProtocolAndTheClusterToTheGossiper
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromKeepsTheLegacyProtocolWhenNoneIsNamed [
+RZNodeQueriesTest >> testConfigureFromKeepsTheDefaultProtocolWhenNoneIsNamed [
 	"What a gossiper that was not told a protocol has is asserted here: the default, so a gossiper of its own."
 
 	node gossiper: Gossiper new.
 	node configureFrom: (Dictionary newFrom: {
 				 'gossipProtocol' -> nil.
 				 'cluster' -> ' ' }).
-	self assert: node gossiper protocolName equals: #legacy.
+	self assert: node gossiper protocolName equals: #scuttlebutt.
 	self assert: node gossiper cluster equals: node gossiper defaultCluster
 ]
 
@@ -143,7 +143,7 @@ RZNodeQueriesTest >> testConfigureFromRefusesAnUnknownProtocol [
 	self
 		should: [ node configureFrom: (Dictionary newFrom: { 'gossipProtocol' -> 'gossipy' }) ]
 		raise: Error.
-	self assert: node gossiper protocolName equals: #legacy
+	self assert: node gossiper protocolName equals: #scuttlebutt
 ]
 
 { #category : 'tests' }

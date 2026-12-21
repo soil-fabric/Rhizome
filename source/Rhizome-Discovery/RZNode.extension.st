@@ -84,7 +84,7 @@ RZNode >> configureFrom: aDictionary [
 	  count; see #freshness.
 	- 'gossipProtocol': which protocol the gossiper speaks, 'legacy' or
 	  'scuttlebutt' (Gossiper>>protocolName:). Absent, the gossiper keeps the one it
-	  has, which is legacy until it is told. An unknown name is an error here.
+	  has, which is scuttlebutt until it is told. An unknown name is an error here.
 	- 'cluster': the cluster the gossiper belongs to (Gossiper>>cluster:), a string.
 	  The legacy protocol does not name it; scuttlebutt throws away what names
 	  another.
