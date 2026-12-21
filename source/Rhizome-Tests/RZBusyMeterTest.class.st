@@ -56,7 +56,7 @@ RZBusyMeterTest >> setUp [
 	meter
 		rate: #cpu
 		read: [ idle > 0 ifTrue: [ meter clock value - idle ] ]
-		limit: [ 1000000 ].
+		limit: [ meter cpuMax * 1000000 ].
 	self assert: (meter measureAt: now) isNil
 ]
 
@@ -126,6 +126,26 @@ RZBusyMeterTest >> testAWindowOfNoTimeIsSkipped [
 
 	self assert: (self closeWindowTakingSeconds: 0 idleGrewBy: 0 requestsGrewBy: 0) isNil.
 	self assert: meter value isNil
+]
+
+{ #category : 'tests' }
+RZBusyMeterTest >> testCpuMaxIsReadAtEveryWindow [
+	"The processor worked 3 of 10 seconds: 3 points of the limit of one core, 6 of
+	half a core. The limit is a block, so a change counts at the next window."
+
+	self
+		assert: (self closeWindowTakingSeconds: 10 idleGrewBy: 7000000 requestsGrewBy: 0)
+		equals: 3.
+	meter cpuMax: 1 / 2.
+	self assert: (meter cpuMax) equals: 1 / 2.
+	self closeWindowTakingSeconds: 10 idleGrewBy: 7000000 requestsGrewBy: 0.
+	self assert: ((meter valueOf: #cpu) closeTo: 6)
+]
+
+{ #category : 'tests' }
+RZBusyMeterTest >> testCpuMaxIsOneCoreUnlessSet [
+
+	self assert: meter cpuMax equals: 1
 ]
 
 { #category : 'tests' }
