@@ -3,7 +3,7 @@ How loaded an image is, as one whole number from 0 (idle) to 10 (saturated), wor
 
 Every source gives a share of its own limit - a hundred open databases of a limit of 150, requests at a fifth of the highest rate - and the shares of different units only become comparable as shares. The busy value is 10 times the largest share: it says how close the image is to its narrowest limit, not how much it does. Which source binds is what #valueOf: shows.
 
-Rhizome knows no databases and no Zinc, so what is measured is handed in as blocks, one source per #level:read:limit: or #rate:read:limit: (see RZBusySource). The processor is the one source that is there from the start, as the rate #cpu: the clock minus the microseconds the VM says its idle process gave back, against a limit of a second per second. A VM that does not count idle time says 0 for ever, and then the reading is nil and the source drops out - it is not measured, which is not an idle processor. The source can be replaced by naming it again (a test, a simulator) and taken away with #removeSource:.
+Rhizome knows no databases and no Zinc, so what is measured is handed in as blocks, one source per #level:read:limit: or #rate:read:limit: (see RZBusySource). The processor is the one source that is there from the start, as the rate #cpu: the clock minus the microseconds the VM says its idle process gave back, against a limit of a second per second unless #cpuMax says otherwise. A VM that does not count idle time says 0 for ever, and then the reading is nil and the source drops out - it is not measured, which is not an idle processor. The source can be replaced by naming it again (a test, a simulator) and taken away with #removeSource:.
 
 The meter has no process of its own. Whoever owns it calls #measure on a timer, or #measureAt: with a time of their own; each call closes the window that began with the last one. The first call only starts the first window, and a call at which no time has passed is skipped, since there is no rate in no time. Time is in microseconds, and the clock the processor source reads is the clock of #measureAt: - #clock: sets both, so a test that moves the time moves them together.
 
@@ -16,7 +16,8 @@ Class {
 		'sources',
 		'clock',
 		'previousTime',
-		'recent'
+		'recent',
+		'cpuMax'
 	],
 	#category : 'Rhizome-Core',
 	#package : 'Rhizome-Core'
@@ -38,6 +39,19 @@ RZBusyMeter >> clock [
 { #category : 'accessing' }
 RZBusyMeter >> clock: aBlock [
 	clock := aBlock
+]
+
+{ #category : 'accessing' }
+RZBusyMeter >> cpuMax [
+	"The limit of the processor source as a share of one core: 1 is a second of
+	processor per second, 2 is two cores' worth. Read at every window."
+
+	^ cpuMax ifNil: [ cpuMax := 1 ]
+]
+
+{ #category : 'accessing' }
+RZBusyMeter >> cpuMax: aNumber [
+	cpuMax := aNumber
 ]
 
 { #category : 'initialization' }
@@ -121,7 +135,7 @@ RZBusyMeter >> useIdleTimeOfTheVM [
 			| idle |
 			idle := Smalltalk vm parameterAt: 16.
 			idle > 0 ifTrue: [ self clock value - idle ] ]
-		limit: [ 1000000 ]
+		limit: [ self cpuMax * 1000000 ]
 ]
 
 { #category : 'accessing' }

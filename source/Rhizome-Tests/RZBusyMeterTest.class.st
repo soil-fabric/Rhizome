@@ -129,6 +129,34 @@ RZBusyMeterTest >> testAWindowOfNoTimeIsSkipped [
 ]
 
 { #category : 'tests' }
+RZBusyMeterTest >> testCpuMaxIsOneCoreUnlessSet [
+
+	self assert: RZBusyMeter new cpuMax equals: 1
+]
+
+{ #category : 'tests' }
+RZBusyMeterTest >> testCpuMaxIsReadAtEveryWindow [
+	"The source #useIdleTimeOfTheVM installs, on a fresh meter. The clock is moved
+	by hand, so within a window of 1000 seconds the VM's idle counter has hardly
+	grown and the processor counts as working all of it: a share of 1 of one
+	core, a half of it for two cores."
+
+	| fresh time |
+	(Smalltalk vm parameterAt: 16) > 0 ifFalse: [ ^ self skip ].
+	time := 1000000000.
+	fresh := RZBusyMeter new.
+	fresh clock: [ time ].
+	fresh measureAt: time.
+	time := time + 1000000000.
+	fresh measureAt: time.
+	self assert: ((fresh valueOf: #cpu) closeTo: 10).
+	fresh cpuMax: 2.
+	time := time + 1000000000.
+	fresh measureAt: time.
+	self assert: ((fresh valueOf: #cpu) closeTo: 5)
+]
+
+{ #category : 'tests' }
 RZBusyMeterTest >> testEachPartIsHeldToTen [
 
 	databases := 600.
