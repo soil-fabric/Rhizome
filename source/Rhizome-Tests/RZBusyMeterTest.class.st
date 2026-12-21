@@ -56,7 +56,7 @@ RZBusyMeterTest >> setUp [
 	meter
 		rate: #cpu
 		read: [ idle > 0 ifTrue: [ meter clock value - idle ] ]
-		limit: [ meter cpuMax * 1000000 ].
+		limit: [ 1000000 ].
 	self assert: (meter measureAt: now) isNil
 ]
 
@@ -129,23 +129,31 @@ RZBusyMeterTest >> testAWindowOfNoTimeIsSkipped [
 ]
 
 { #category : 'tests' }
-RZBusyMeterTest >> testCpuMaxIsReadAtEveryWindow [
-	"The processor worked 3 of 10 seconds: 3 points of the limit of one core, 6 of
-	half a core. The limit is a block, so a change counts at the next window."
+RZBusyMeterTest >> testCpuMaxIsOneCoreUnlessSet [
 
-	self
-		assert: (self closeWindowTakingSeconds: 10 idleGrewBy: 7000000 requestsGrewBy: 0)
-		equals: 3.
-	meter cpuMax: 1 / 2.
-	self assert: (meter cpuMax) equals: 1 / 2.
-	self closeWindowTakingSeconds: 10 idleGrewBy: 7000000 requestsGrewBy: 0.
-	self assert: ((meter valueOf: #cpu) closeTo: 6)
+	self assert: RZBusyMeter new cpuMax equals: 1
 ]
 
 { #category : 'tests' }
-RZBusyMeterTest >> testCpuMaxIsOneCoreUnlessSet [
+RZBusyMeterTest >> testCpuMaxIsReadAtEveryWindow [
+	"The source #useIdleTimeOfTheVM installs, on a fresh meter. The clock is moved
+	by hand, so within a window of 1000 seconds the VM's idle counter has hardly
+	grown and the processor counts as working all of it: a share of 1 of one
+	core, a half of it for two cores."
 
-	self assert: meter cpuMax equals: 1
+	| fresh time |
+	(Smalltalk vm parameterAt: 16) > 0 ifFalse: [ ^ self skip ].
+	time := 1000000000.
+	fresh := RZBusyMeter new.
+	fresh clock: [ time ].
+	fresh measureAt: time.
+	time := time + 1000000000.
+	fresh measureAt: time.
+	self assert: ((fresh valueOf: #cpu) closeTo: 10).
+	fresh cpuMax: 2.
+	time := time + 1000000000.
+	fresh measureAt: time.
+	self assert: ((fresh valueOf: #cpu) closeTo: 5)
 ]
 
 { #category : 'tests' }
