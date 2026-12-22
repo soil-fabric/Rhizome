@@ -52,7 +52,6 @@ RZDiscoveryTest >> setUp [
 		address: #[127 0 0 1];
 		port: 9001;
 		seedNodes: { GossipEndpoint address: #[127 0 0 1] port: 9002 };
-		protocolName: #scuttlebutt;
 		yourself.
 	"A gossiper registers its own endpoint state the first time it does anything -
 	gossip, stateAt:put: and friends all go through it. Without that first touch it
@@ -208,7 +207,6 @@ RZDiscoveryTest >> testTheQuestionsPerCallAskForTheOneKeyAndDoNotScan [
 	gossiper := RZPrefixScanCountingGossiper new
 		            address: #[ 127 0 0 1 ];
 		            port: 9001;
-		            protocolName: #scuttlebutt;
 		            yourself.
 	gossiper
 		recordMember: gossiper localEndpoint

@@ -1,6 +1,87 @@
 Extension { #name : 'RZNode' }
 
 { #category : '*Rhizome-Discovery' }
+RZNode class >> busyKey [
+	"The key a node publishes how busy it is under. Beside #databasePrefix and for
+	the same reason; a key of its own so that it has its own version."
+
+	^ 'busy'
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> databaseIdFrom: aKey [
+	"The id of the database a key under #databasePrefix names."
+
+	^ aKey allButFirst: self databasePrefix size
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> databaseKeyFor: anId [
+	"The key one open database is published under, the role it is played in as the
+	value."
+
+	^ self databasePrefix , anId
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> databasePrefix [
+	"The namespace open databases are published under, one key each, beside
+	#servicePrefix and for the same reason."
+
+	^ 'database.'
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> isServiceKey: aString [
+	^ aString beginsWith: self servicePrefix
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> knownServices [
+	"The names in use, and the vocabulary is not new: ApptiveGridService>>componentName
+	has been answering 'apptive-base' and 'apptive-account' all along, and the internal
+	proxy tells components apart by exactly those. 'apptive-scheduler' joins them - it
+	was never one of the four kinds a node could be, which is why the scheduler image
+	has been announcing itself as a metabase and saying nothing about the scheduler.
+
+	'replication' is Rhizome's own, not an apptive component: it is what serves
+	/cluster and /ws. Hence no prefix on it.
+
+	And a node that offers none is a real case, not a gap: Rhizome decisions of
+	2026-09-22 named #lurker for a laptop taking part without taking on work, and
+	since 2026-09-25 that laptop is a GossipObserver, which publishes nothing. In
+	this shape it needs no name of its own - it is the empty set of services.
+
+	Not enforced. A name that is not here travels rather than being refused, the same
+	way a wrong type used to."
+
+	^ #( 'apptive-base' 'apptive-account' 'apptive-metabase' 'apptive-scheduler'
+	     'replication' )
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> serviceKeyFor: aServiceName [
+	^ self servicePrefix , aServiceName
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> serviceNameFrom: aKey [
+	^ aKey allButFirst: self servicePrefix size
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode class >> servicePrefix [
+	"The namespace services are published under, so that reading them back is a
+	convention of the discovery rather than a string comparison scattered about.
+
+	It lives here and not in Gossip: Gossip names Rhizome nowhere and must not - what
+	a service is, is not part of a gossip protocol. This sits beside the other things
+	the discovery layer puts into a gossip state."
+
+	^ 'service.'
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> announceServices [
 	"Publish what this node serves and where - one gossip state per service, keyed
 	under the service namespace.
@@ -9,11 +90,7 @@ RZNode >> announceServices [
 	its own version and a partial delta then travels only the service that moved. A
 	list would travel whole, every time.
 
-	A service that stops being offered is taken back with #withdraws:, where the
-	protocol of the gossiper can delete a key (#canRemoveKeys). With the legacy
-	protocol it cannot: the service stands until the image restarts and its new
-	incarnation replaces the state wholesale. While one container is one service,
-	that case does not arise."
+	A service that stops being offered is taken back with #withdraws:."
 
 	self services keysAndValuesDo: [ :name :endpoint |
 		gossiper stateAt: (self class serviceKeyFor: name) put: endpoint ]
@@ -82,22 +159,16 @@ RZNode >> configureFrom: aDictionary [
 	  with the names separated by commas; see #hostNames.
 	- 'freshness': seconds, how recently a member must have been heard from to
 	  count; see #freshness.
-	- 'gossipProtocol': which protocol the gossiper speaks, 'legacy' or
-	  'scuttlebutt' (Gossiper>>protocolName:). Absent, the gossiper keeps the one it
-	  has, which is scuttlebutt until it is told. An unknown name is an error here.
 	- 'cluster': the cluster the gossiper belongs to (Gossiper>>cluster:), a string.
-	  The legacy protocol does not name it; scuttlebutt throws away what names
-	  another.
-	The last two need a gossiper and have to be set before it runs."
+	  Gossip throws away what names another. It needs a gossiper and has to be set
+	  before it runs."
 
-	| seedNames hostList seconds protocolName clusterName |
-	protocolName := self textFrom: (aDictionary at: 'gossipProtocol' ifAbsent: [ nil ]).
+	| seedNames hostList seconds clusterName |
 	clusterName := self textFrom: (aDictionary at: 'cluster' ifAbsent: [ nil ]).
-	(protocolName isNil and: [ clusterName isNil ]) ifFalse: [
+	clusterName ifNotNil: [
 		gossiper ifNil: [
-			^ self error: 'a gossip protocol or cluster was configured, but this node has no gossiper' ].
-		protocolName ifNotNil: [ gossiper protocolName: protocolName asSymbol ].
-		clusterName ifNotNil: [ gossiper cluster: clusterName ] ].
+			^ self error: 'a gossip cluster was configured, but this node has no gossiper' ].
+		gossiper cluster: clusterName ].
 	seedNames := self namesFrom: (aDictionary at: 'seeds' ifAbsent: [ nil ]).
 	seedNames isEmpty ifFalse: [
 		gossiper ifNil: [ ^ self error: 'seeds were configured, but this node has no gossiper' ].
@@ -106,51 +177,6 @@ RZNode >> configureFrom: aDictionary [
 	hostList isEmpty ifFalse: [ self hostNames: hostList ].
 	seconds := aDictionary at: 'freshness' ifAbsent: [ nil ].
 	seconds isNumber ifTrue: [ self freshness: seconds seconds ]
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode >> hasOpenDatabases: aDictionaryOfIdsAndRoles [
-	"Say which databases this image currently holds open and in which role - all of
-	them, every time. What goes into the gossip state is the difference to what was
-	said before, and only if there is one: the caller is the registry's hot path, it
-	answers for every request, and mostly nothing has changed. A state whose version
-	moves for nothing lands in every partial delta for nothing.
-
-	The role is the one actually being played, not the rank this node would have for
-	that id. The rank is a function of the id and the membership and every reader
-	works it out for itself (RZRendezvousHashingStrategy>>hostNamesForKey: answers
-	the three in order); publishing it again would say nothing. What cannot be worked
-	out is that a node is acting as primary for something it is only ranked second
-	for - and after a failover that is exactly what has happened.
-
-	*One key per database* where the gossiper's protocol can delete a key
-	(#canRemoveKeys): `database.<id>` with the role as its value, written for a
-	database that is new or changed its role, deleted for one that closed. A change
-	costs an entry of some fifty bytes and not the map of the image, there is no
-	ceiling of a hundred and fifty databases, and a promotion is still one value with
-	one version: the objection to one key per *role* - a window with two primaries or
-	none - does not reach one key per database. What a reader gives up is that it can
-	no longer see the state of an image all at once or not at all; it does not need
-	to, because the list decides nothing (the lock file does) and only orders whom a
-	caller asks first.
-
-	*One map* under #openDatabasesKey where it cannot (the legacy protocol): the
-	whole of it again whenever it differs. About 37 bytes per database and member on
-	top of 62 for the key itself, measured on 2026-09-25; an ack with the full delta
-	of 11 members holding two databases each is 4468 B against 3005 B without. The
-	datagram of 65507 B ends it at roughly 150 databases per image at 11 members.
-
-	A node writes one of the two forms, never both; the reader understands both
-	(RZDiscovery>>openDatabasesOf:).
-
-	What was said is remembered per key and only once it has been said. A write that
-	fails - an entry that does not fit a datagram, a gossiper that is not ready -
-	leaves the node believing it has not said it, and the next call says it again."
-
-	self openDatabases = aDictionaryOfIdsAndRoles ifTrue: [ ^ self ].
-	gossiper protocol canRemoveKeys
-		ifTrue: [ self sayOpenDatabasesByKey: aDictionaryOfIdsAndRoles ]
-		ifFalse: [ self sayOpenDatabasesAsMap: aDictionaryOfIdsAndRoles ]
 ]
 
 { #category : '*Rhizome-Discovery' }
@@ -224,6 +250,39 @@ RZNode >> gossiper: aGossiper [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode >> hasOpenDatabases: aDictionaryOfIdsAndRoles [
+	"Say which databases this image currently holds open and in which role - all of
+	them, every time. What goes into the gossip state is the difference to what was
+	said before, and only if there is one: the caller is the registry's hot path, it
+	answers for every request, and mostly nothing has changed. A state whose version
+	moves for nothing lands in every partial delta for nothing.
+
+	The role is the one actually being played, not the rank this node would have for
+	that id. The rank is a function of the id and the membership and every reader
+	works it out for itself (RZRendezvousHashingStrategy>>hostNamesForKey: answers
+	the three in order); publishing it again would say nothing. What cannot be worked
+	out is that a node is acting as primary for something it is only ranked second
+	for - and after a failover that is exactly what has happened.
+
+	*One key per database*: `database.<id>` with the role as its value, written for a
+	database that is new or changed its role, deleted for one that closed. A change
+	costs an entry of some fifty bytes and not the map of the image, there is no
+	ceiling on the number of databases, and a promotion is still one value with
+	one version: the objection to one key per *role* - a window with two primaries or
+	none - does not reach one key per database. What a reader gives up is that it can
+	not see the state of an image all at once or not at all; it does not need
+	to, because the list decides nothing (the lock file does) and only orders whom a
+	caller asks first.
+
+	What was said is remembered per key and only once it has been said. A write that
+	fails - an entry that does not fit a datagram, a gossiper that is not ready -
+	leaves the node believing it has not said it, and the next call says it again."
+
+	self openDatabases = aDictionaryOfIdsAndRoles ifTrue: [ ^ self ].
+	self sayOpenDatabasesByKey: aDictionaryOfIdsAndRoles
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> hostsOfService: aServiceName [
 	"The machines that serve that service, each once, ordered by name, from the
 	members heard of within #freshness. Empty without a gossiper."
@@ -292,16 +351,6 @@ RZNode >> publishedAddress [
 ]
 
 { #category : '*Rhizome-Discovery' }
-RZNode >> sayOpenDatabasesAsMap: aDictionaryOfIdsAndRoles [
-	"The whole map under one key, and remembered once it is in the state."
-
-	gossiper
-		stateAt: self class openDatabasesKey
-		put: aDictionaryOfIdsAndRoles.
-	self openDatabases: aDictionaryOfIdsAndRoles copy
-]
-
-{ #category : '*Rhizome-Discovery' }
 RZNode >> sayOpenDatabasesByKey: aDictionaryOfIdsAndRoles [
 	"The difference to what was said: a key deleted for each database that is gone,
 	a key written for each that is new or in another role. Each key is remembered
@@ -359,25 +408,6 @@ RZNode >> stopGossiping [
 ]
 
 { #category : '*Rhizome-Discovery' }
-RZNode >> withdraws: aServiceName [
-	"The counterpart to #offers:at:: this node no longer serves that service. It is
-	taken out of #services and, with a gossiper, its key is deleted, so that the
-	others read it as absent. Where the protocol of the gossiper cannot delete a key
-	(the legacy protocol) this signals as Gossiper>>removeStateAt: does, and the
-	service stays as it was, offered and announced: saying less than the truth to
-	some and more to others would be worse than saying nothing.
-
-	Nothing calls this yet: a container is one service, and what happens when an
-	image shuts down - withdrawing its services and databases, and speaking a few
-	rounds more so that the deletions arrive - belongs to an orderly leave, which is
-	the failure detector's business."
-
-	gossiper ifNotNil: [
-		gossiper removeStateAt: (self class serviceKeyFor: aServiceName) ].
-	self services removeKey: aServiceName ifAbsent: [  ]
-]
-
-{ #category : '*Rhizome-Discovery' }
 RZNode >> textFrom: anObject [
 	"A single value of a configuration as trimmed text, or nil where there is none:
 	absent, null or empty."
@@ -391,94 +421,17 @@ RZNode >> textFrom: anObject [
 ]
 
 { #category : '*Rhizome-Discovery' }
-RZNode class >> busyKey [
-	"The key a node publishes how busy it is under. Beside #openDatabasesKey and for
-	the same reason; a key of its own so that it has its own version."
+RZNode >> withdraws: aServiceName [
+	"The counterpart to #offers:at:: this node no longer serves that service. It is
+	taken out of #services and, with a gossiper, its key is deleted, so that the
+	others read it as absent.
 
-	^ 'busy'
-]
+	Nothing calls this yet: a container is one service, and what happens when an
+	image shuts down - withdrawing its services and databases, and speaking a few
+	rounds more so that the deletions arrive - belongs to an orderly leave, which is
+	the failure detector's business."
 
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> openDatabasesKey [
-	"The key a node publishes its open databases under as one map, where its gossiper
-	cannot delete a key; otherwise it publishes one key each under #databasePrefix.
-	Beside #servicePrefix and for the same reason: what is published is the
-	discovery's vocabulary, and the one place that spells it is here rather than in
-	Gossip or in a caller."
-
-	^ 'databases.open'
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> databaseIdFrom: aKey [
-	"The id of the database a key under #databasePrefix names."
-
-	^ aKey allButFirst: self databasePrefix size
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> databaseKeyFor: anId [
-	"The key one open database is published under, the role it is played in as the
-	value."
-
-	^ self databasePrefix , anId
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> databasePrefix [
-	"The namespace open databases are published under, one key each, beside
-	#servicePrefix and for the same reason. It does not begin #openDatabasesKey:
-	'databases.open' differs from it in the ninth character."
-
-	^ 'database.'
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> isServiceKey: aString [
-	^ aString beginsWith: self servicePrefix
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> knownServices [
-	"The names in use, and the vocabulary is not new: ApptiveGridService>>componentName
-	has been answering 'apptive-base' and 'apptive-account' all along, and the internal
-	proxy tells components apart by exactly those. 'apptive-scheduler' joins them - it
-	was never one of the four kinds a node could be, which is why the scheduler image
-	has been announcing itself as a metabase and saying nothing about the scheduler.
-
-	'replication' is Rhizome's own, not an apptive component: it is what serves
-	/cluster and /ws. Hence no prefix on it.
-
-	And a node that offers none is a real case, not a gap: Rhizome decisions of
-	2026-09-22 named #lurker for a laptop taking part without taking on work, and
-	since 2026-09-25 that laptop is a GossipObserver, which publishes nothing. In
-	this shape it needs no name of its own - it is the empty set of services.
-
-	Not enforced. A name that is not here travels rather than being refused, the same
-	way a wrong type used to."
-
-	^ #( 'apptive-base' 'apptive-account' 'apptive-metabase' 'apptive-scheduler'
-	     'replication' )
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> serviceKeyFor: aServiceName [
-	^ self servicePrefix , aServiceName
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> serviceNameFrom: aKey [
-	^ aKey allButFirst: self servicePrefix size
-]
-
-{ #category : '*Rhizome-Discovery' }
-RZNode class >> servicePrefix [
-	"The namespace services are published under, so that reading them back is a
-	convention of the discovery rather than a string comparison scattered about.
-
-	It lives here and not in Gossip: Gossip names Rhizome nowhere and must not - what
-	a service is, is not part of a gossip protocol. This sits beside the other things
-	the discovery layer puts into a gossip state."
-
-	^ 'service.'
+	gossiper ifNotNil: [
+		gossiper removeStateAt: (self class serviceKeyFor: aServiceName) ].
+	self services removeKey: aServiceName ifAbsent: [  ]
 ]

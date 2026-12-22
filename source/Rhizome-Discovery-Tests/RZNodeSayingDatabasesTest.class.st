@@ -1,5 +1,5 @@
 "
-What a node does with the whole map of open databases it is handed on every call: what it writes into the gossip state, what it remembers of it, and what a reader makes of it. The tests ask through the reader and give the same answers for either protocol; what the node writes under which key is asked in the class of each protocol.
+What a node does with the whole map of open databases it is handed on every call: what it writes into the gossip state, what it remembers of it, and what a reader makes of it. It writes one key per open database, and only the difference to what was said before.
 
 No sockets, nothing started. The gossiper is one whose write can be made to fail once.
 "
@@ -15,16 +15,16 @@ Class {
 }
 
 { #category : 'accessing' }
-RZNodeSayingDatabasesTest >> gossipProtocolName [
+RZNodeSayingDatabasesTest >> keyOf: anId [
 
-	^ #legacy
+	^ RZNode databaseKeyFor: anId
 ]
 
 { #category : 'accessing' }
-RZNodeSayingDatabasesTest >> keyOf: anId [
-	"Where the node says that database: the map for the legacy protocol."
+RZNodeSayingDatabasesTest >> maxVersion [
+	"How many things this node has said, as the versions of its own state count them."
 
-	^ RZNode openDatabasesKey
+	^ gossiper table ownState maxVersion
 ]
 
 { #category : 'running' }
@@ -47,7 +47,6 @@ RZNodeSayingDatabasesTest >> setUp [
 	(RZLocalHost name: #node1 address: '127.0.0.1') addNode: node.
 	gossiper := RZFailingOnceGossiper new
 		            port: 9001;
-		            protocolName: self gossipProtocolName;
 		            yourself.
 	node gossiper: gossiper.
 	gossiper
@@ -83,14 +82,52 @@ RZNodeSayingDatabasesTest >> testAFailedWriteIsMadeUpOnTheNextCall [
 ]
 
 { #category : 'tests' }
-RZNodeSayingDatabasesTest >> testNoKeyOfTheOtherFormIsWritten [
-	"The legacy protocol writes the map and no key under the prefix."
+RZNodeSayingDatabasesTest >> testAFailedWriteOfOneKeyLeavesTheOthersSaidAndNothingTwice [
 
+	gossiper failOnceAt: (self keyOf: 'bbb').
+	self
+		should: [ self open: { 'aaa' -> #primary. 'bbb' -> #primary. 'ccc' -> #primary } ]
+		raise: Error.
+	self open: { 'aaa' -> #primary. 'bbb' -> #primary. 'ccc' -> #primary }.
+	self assert: self publishedByTheNode size equals: 3.
+	self assert: self maxVersion equals: 3
+]
+
+{ #category : 'tests' }
+RZNodeSayingDatabasesTest >> testAPromotionIsOneValueWithOneVersion [
+	"One key per database, so that the entry changes its role in a single value
+	with a single version: no reader sees the database in two roles or in none."
+
+	| version |
+	self open: { 'aaa' -> #secondary }.
+	version := gossiper
+		           versionOfKey: (self keyOf: 'aaa')
+		           atMember: gossiper localEndpoint.
 	self open: { 'aaa' -> #primary }.
-	self assert: (gossiper stateAt: RZNode openDatabasesKey) keys asArray equals: #( 'aaa' ).
-	self assertEmpty: (gossiper
-			 valuesWithKeyPrefix: RZNode databasePrefix
-			 atMember: gossiper localEndpoint)
+	self
+		assert: (gossiper
+				 versionOfKey: (self keyOf: 'aaa')
+				 atMember: gossiper localEndpoint)
+		equals: version + 1.
+	self assert: (node discovery roleOf: 'aaa' on: node gossipEndpoint) equals: #primary
+]
+
+{ #category : 'tests' }
+RZNodeSayingDatabasesTest >> testOnlyTheDifferenceIsWritten [
+	"Two open: two versions. A third: one more. A change of role: one more. One
+	closed: one more, the deletion. The same again, however often: none."
+
+	self open: { 'aaa' -> #primary. 'bbb' -> #primary }.
+	self assert: self maxVersion equals: 2.
+	self open: { 'aaa' -> #primary. 'bbb' -> #primary }.
+	self open: { 'aaa' -> #primary. 'bbb' -> #primary. 'ccc' -> #primary }.
+	self assert: self maxVersion equals: 3.
+	self open: { 'aaa' -> #secondary. 'bbb' -> #primary. 'ccc' -> #primary }.
+	self assert: self maxVersion equals: 4.
+	self open: { 'aaa' -> #secondary. 'ccc' -> #primary }.
+	self assert: self maxVersion equals: 5.
+	self open: { 'aaa' -> #secondary. 'ccc' -> #primary }.
+	self assert: self maxVersion equals: 5
 ]
 
 { #category : 'tests' }

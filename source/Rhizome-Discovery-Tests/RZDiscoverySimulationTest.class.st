@@ -45,7 +45,6 @@ RZDiscoverySimulationTest >> addNodeNamed: aSymbol port: anInteger gossipPort: g
 	node offers: aType at: '10.10.0.' , anInteger printString , ':' , anInteger printString.
 	gossiper := DevsGossiper new
 		port: gossipPort;
-		protocolName: self gossipProtocolName;
 		devsServer: server;
 		yourself.
 	"Its own clock, driven by the model rather than by the wall clock."
@@ -80,14 +79,6 @@ RZDiscoverySimulationTest >> at: aTime do: aBlock [
 { #category : 'accessing' }
 RZDiscoverySimulationTest >> clockOf: aSymbol [
 	^ clocks at: aSymbol
-]
-
-{ #category : 'accessing' }
-RZDiscoverySimulationTest >> gossipProtocolName [
-	"The protocol the gossipers of the simulation speak. A subclass names another
-	and runs the same tests with it."
-
-	^ #legacy
 ]
 
 { #category : 'accessing' }
@@ -178,6 +169,21 @@ RZDiscoverySimulationTest >> testANodeIsReachedThroughAThirdOne [
 			 (self node: #node2) gossipEndpoint) keys asArray equals: #( 'account' ).
 	self assert: ((self node: #node2) servicesOfMember:
 			 (self node: #node1) gossipEndpoint) keys asArray equals: #( 'base' )
+]
+
+{ #category : 'tests' }
+RZDiscoverySimulationTest >> testAWithdrawnServiceIsGoneAtTheOthersOverTheWire [
+
+	| before |
+	self at: 100 do: [
+		before := (self node: #node2) servicesOfMember: (self node: #node1) gossipEndpoint.
+		(self node: #node1) withdraws: #base ].
+	self runSimulationFor: 300.
+	self assert: before keys asArray equals: #( 'base' ).
+	#( #node2 #node3 ) do: [ :each |
+		self
+			assertEmpty: ((self node: each) servicesOfMember: (self node: #node1) gossipEndpoint) ].
+	self assertEmpty: (self node: #node1) services
 ]
 
 { #category : 'tests' }
@@ -275,6 +281,28 @@ RZDiscoverySimulationTest >> testOpeningClosingAndAChangeOfRoleArriveAtTheReader
 		self assert: (discovery roleOf: 'aaa' on: first) equals: #secondary.
 		self deny: (discovery holdsDatabase: 'bbb' on: first).
 		self assert: (discovery membersWithDatabaseOpen: 'ccc') size equals: 1 ]
+]
+
+{ #category : 'tests' }
+RZDiscoverySimulationTest >> testTheRoleComesBackAsTheSymbolAfterAnEncodedDatagram [
+	"The role is the Symbol #primary, and no datagram had carried a Symbol before:
+	it is encoded by DevsGossiper, travels as bytes, is decoded and applied at the
+	other gossiper. What the reader gets back is a Symbol, and it is equal to
+	RZNode primaryRole whichever side of the comparison it stands on, so the role
+	travels as it is and the reader does not compare Strings."
+
+	| role |
+	(self node: #node1) gossiper
+		stateAt: (RZNode databaseKeyFor: 'aaa')
+		put: RZNode primaryRole.
+	self runSimulationFor: 200.
+	role := (self node: #node2) discovery
+		        roleOf: 'aaa'
+		        on: (self node: #node1) gossipEndpoint.
+	self assert: role isSymbol.
+	self assert: role equals: RZNode primaryRole.
+	self assert: RZNode primaryRole equals: role.
+	self assert: role == RZNode primaryRole
 ]
 
 { #category : 'tests' }
