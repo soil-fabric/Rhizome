@@ -53,7 +53,6 @@ RZNodeQueriesTest >> setUp [
 	host addNode: node.
 	gossiper := Gossiper new
 		            port: 9001;
-		            protocolName: #scuttlebutt;
 		            yourself.
 	node gossiper: gossiper.
 	"A gossiper knows nobody, not even itself, until it first touches its own state."
@@ -94,16 +93,19 @@ RZNodeQueriesTest >> testAnEndpointAppearsOnceWhenTheHolderIsOnThePrimaryHost [
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromTakesWhatItKnowsAndReadsPastTheRest [
+RZNodeQueriesTest >> testConfigureFromHandsTheClusterToTheGossiper [
 
-	node configureFrom: (Dictionary newFrom: {
-				 'seeds' -> '10.10.1.2, 10.10.1.3:1999'.
-				 'hosts' -> 'alpha, beta ,gamma,'.
-				 'freshness' -> 45.
-				 'unknownKey' -> 17 }).
-	self assert: node seeds size equals: 2.
-	self assert: node hostNames equals: #( 'alpha' 'beta' 'gamma' ).
-	self assert: node freshness equals: 45 seconds
+	node configureFrom: (Dictionary newFrom: { 'cluster' -> 'alpha' }).
+	self assert: node gossiper cluster equals: 'alpha'
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testConfigureFromKeepsTheDefaultClusterWhenNoneIsNamed [
+	"What a gossiper that was not told a cluster has is asserted here: the default, so a gossiper of its own."
+
+	node gossiper: Gossiper new.
+	node configureFrom: (Dictionary newFrom: { 'cluster' -> ' ' }).
+	self assert: node gossiper cluster equals: node gossiper defaultCluster
 ]
 
 { #category : 'tests' }
@@ -114,36 +116,16 @@ RZNodeQueriesTest >> testConfigureFromTakesHostsAsACollection [
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromHandsTheProtocolAndTheClusterToTheGossiper [
+RZNodeQueriesTest >> testConfigureFromTakesWhatItKnowsAndReadsPastTheRest [
 
 	node configureFrom: (Dictionary newFrom: {
-				 'gossipProtocol' -> 'scuttlebutt'.
-				 'cluster' -> 'alpha' }).
-	self assert: node gossiper protocolName equals: #scuttlebutt.
-	self assert: node gossiper cluster equals: 'alpha'
-]
-
-{ #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromKeepsTheDefaultProtocolWhenNoneIsNamed [
-	"What a gossiper that was not told a protocol has is asserted here: the default, so a gossiper of its own."
-
-	node gossiper: Gossiper new.
-	node configureFrom: (Dictionary newFrom: {
-				 'gossipProtocol' -> nil.
-				 'cluster' -> ' ' }).
-	self assert: node gossiper protocolName equals: #scuttlebutt.
-	self assert: node gossiper cluster equals: node gossiper defaultCluster
-]
-
-{ #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromRefusesAnUnknownProtocol [
-	"What a gossiper that was not told a protocol has is asserted here: the default, so a gossiper of its own."
-
-	node gossiper: Gossiper new.
-	self
-		should: [ node configureFrom: (Dictionary newFrom: { 'gossipProtocol' -> 'gossipy' }) ]
-		raise: Error.
-	self assert: node gossiper protocolName equals: #scuttlebutt
+				 'seeds' -> '10.10.1.2, 10.10.1.3:1999'.
+				 'hosts' -> 'alpha, beta ,gamma,'.
+				 'freshness' -> 45.
+				 'unknownKey' -> 17 }).
+	self assert: node seeds size equals: 2.
+	self assert: node hostNames equals: #( 'alpha' 'beta' 'gamma' ).
+	self assert: node freshness equals: 45 seconds
 ]
 
 { #category : 'tests' }
@@ -171,6 +153,18 @@ RZNodeQueriesTest >> testHostsOfAServiceAreEachOnceAndOrderedByName [
 ]
 
 { #category : 'tests' }
+RZNodeQueriesTest >> testNoHostListRanksTheHostsTheServiceIsOn [
+
+	self member: 9101 on: 'node1' busy: 0.
+	self member: 9102 on: 'node3' busy: 0.
+	node hostNames: #(  ).
+	self
+		assert: (node endpointsServing: 'apptive-base' forKey: 'db-1')
+		equals: #( 'node3:9102' 'node1:9101' ).
+	self assert: (node primaryHostForKey: 'db-1') isNil
+]
+
+{ #category : 'tests' }
 RZNodeQueriesTest >> testNodesOfAHostAreOrderedByLoad [
 
 	self member: 9101 on: 'node2' busy: 6.
@@ -195,18 +189,6 @@ RZNodeQueriesTest >> testNodesOfAServiceAreOrderedByLoadAndEqualOnesByEndpoint [
 		assert: (node endpointsServing: 'apptive-base')
 		equals: #( 'node1:9104' 'node3:9102' 'node2:9101' ).
 	self assertEmpty: (node endpointsServing: 'other')
-]
-
-{ #category : 'tests' }
-RZNodeQueriesTest >> testNoHostListRanksTheHostsTheServiceIsOn [
-
-	self member: 9101 on: 'node1' busy: 0.
-	self member: 9102 on: 'node3' busy: 0.
-	node hostNames: #(  ).
-	self
-		assert: (node endpointsServing: 'apptive-base' forKey: 'db-1')
-		equals: #( 'node3:9102' 'node1:9101' ).
-	self assert: (node primaryHostForKey: 'db-1') isNil
 ]
 
 { #category : 'tests' }

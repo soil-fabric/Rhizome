@@ -68,7 +68,7 @@ RZNodeManyDatabasesTest >> roundsUntil: aBlock limit: aLimit [
 RZNodeManyDatabasesTest >> setUp [
 	super setUp.
 	start := DateAndTime year: 2026 month: 12 day: 14.
-	network := GossipLoopbackNetwork clusterOf: 3 protocol: #scuttlebutt.
+	network := GossipLoopbackNetwork clusterOf: 3.
 	network gossipers withIndexDo: [ :each :index |
 		self prepare: each index: index ].
 	node := RZLocalNode port: 4850.
@@ -91,11 +91,11 @@ RZNodeManyDatabasesTest >> testAHundredClosedAtOnceAreGoneWithoutATraceAfterTheG
 	closed := self idNumber: 7.
 	readers do: [ :each |
 		self deny: ((RZDiscovery on: each) holdsDatabase: closed on: node gossipEndpoint) ].
-	self assert: (network gossipers first protocol table ownState numberOfTombstones) equals: 100.
+	self assert: (network gossipers first table ownState numberOfTombstones) equals: 100.
 	self advanceAll: 11 minutes.
 	network roundsTimes: 4.
 	network gossipers do: [ :each | | table |
-		table := each protocol table.
+		table := each table.
 		table addresses do: [ :address |
 			self assert: (table memberAt: address ifAbsent: [ nil ]) numberOfTombstones equals: 0 ] ].
 	readers do: [ :each | self assert: (self readerSees: each) size equals: 100 ]
@@ -111,7 +111,7 @@ RZNodeManyDatabasesTest >> testAMemberThatJoinsAfterTheClearingNeverSeesTheClose
 	network roundsTimes: 10.
 	self advanceAll: 11 minutes.
 	network roundsTimes: 4.
-	new := network addGossiperNumber: 4 protocol: #scuttlebutt.
+	new := network addGossiperNumber: 4.
 	self prepare: new index: 99.
 	new clock: (GossipManualClock from: start + 11 minutes).
 	new seedNodes: ((network gossipers first: 2) collect: #localEndpoint).
@@ -128,7 +128,7 @@ RZNodeManyDatabasesTest >> testTwoHundredOpenDatabasesPassWithoutADatagramOverTh
 			 network gossipers allSatisfy: [ :each |
 				 (self readerSees: each) size = 200 ] ] limit: 60) <= 60.
 	network datagrams do: [ :each | self assert: each second <= 1200 ].
-	new := network addGossiperNumber: 4 protocol: #scuttlebutt.
+	new := network addGossiperNumber: 4.
 	self prepare: new index: 99.
 	new seedNodes: ((network gossipers first: 2) collect: #localEndpoint).
 	network forgetDatagrams.
