@@ -79,6 +79,14 @@ RZRoutingTest >> testADatabaseOnlyInTheGossipListIsNotOpen [
 ]
 
 { #category : 'tests' }
+RZRoutingTest >> testAMachineRankedBehindThisOneIsNoBetterHome [
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	self member: 'node3' busy: 0.
+	self assert: (routing betterHomeFor: 'db-2' excluding: #(  )) isNil
+]
+
+
+{ #category : 'tests' }
 RZRoutingTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 	| decision |
 	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
@@ -102,12 +110,20 @@ RZRoutingTest >> testAMachineWithoutAnImageHandsOnToTheNextRank [
 	self assert: decision rankOneHost equals: 'node2'
 ]
 
-
 { #category : 'tests' }
 RZRoutingTest >> testARoutingWithoutANodeSkipsTheOpenQuestion [
 	routing node: nil.
 	self assert: (routing decisionFor: 'db-1') reason equals: #placement
 ]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAnExcludedEndpointIsNoHome [
+	| dead |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	dead := self member: 'node2' busy: 0.
+	self assert: (routing betterHomeFor: 'db-2' excluding: { dead }) isNil
+]
+
 
 { #category : 'tests' }
 RZRoutingTest >> testAnExcludedEndpointLeavesTheOtherImageOfItsMachine [
@@ -118,6 +134,18 @@ RZRoutingTest >> testAnExcludedEndpointLeavesTheOtherImageOfItsMachine [
 	decision := routing decisionFor: 'db-2' excluding: { first }.
 	self assert: decision endpoint equals: second.
 	self assert: decision rank equals: 1
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAnOpenDatabaseBelongsOnAMachineRankedBeforeThisOne [
+	| endpoint better |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-2' )).
+	endpoint := self member: 'node2' busy: 4.
+	better := routing betterHomeFor: 'db-2' excluding: #(  ).
+	self assert: better isForward.
+	self assert: better endpoint equals: endpoint.
+	self assert: better rank equals: 1
 ]
 
 
@@ -168,7 +196,6 @@ RZRoutingTest >> testAsSecondRankThisMachineTakesItAsFallback [
 	self assert: decision rank equals: 2
 ]
 
-
 { #category : 'tests' }
 RZRoutingTest >> testNoHostListOrNoOwnNameMeansUnplacedAndLocal [
 	self member: 'node2' busy: 0.
@@ -216,6 +243,14 @@ RZRoutingTest >> testOnItsOwnMachineWithNobodyLighterItStaysLocal [
 ]
 
 { #category : 'tests' }
+RZRoutingTest >> testOnItsPrimaryADatabaseStays [
+	self member: 'node2' busy: 0.
+	self member: 'node3' busy: 0.
+	self assert: (routing betterHomeFor: 'db-1' excluding: #(  )) isNil
+]
+
+
+{ #category : 'tests' }
 RZRoutingTest >> testOnlyTheFirstThreeRanksAreAsked [
 	| decision |
 	routing
@@ -226,7 +261,6 @@ RZRoutingTest >> testOnlyTheFirstThreeRanksAreAsked [
 	self assert: decision reason equals: #fallback.
 	self assert: decision rank isNil
 ]
-
 
 { #category : 'tests' }
 RZRoutingTest >> testTheLoadSwitchBelongsToTheLoadPlacementItIsHanded [
@@ -276,6 +310,17 @@ RZRoutingTest >> testTheRankIsAskedForTheDatabaseInQuestion [
 ]
 
 { #category : 'tests' }
+RZRoutingTest >> testTheThirdRankHandsToTheSecondWhileTheFirstIsGone [
+	| endpoint better |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' )).
+	endpoint := self member: 'node3' busy: 0.
+	better := routing betterHomeFor: 'db-2' excluding: #(  ).
+	self assert: better endpoint equals: endpoint.
+	self assert: better rank equals: 2
+]
+
+
+{ #category : 'tests' }
 RZRoutingTest >> testValuesThatWereGivenWinOverTheNodes [
 
 	node
@@ -295,6 +340,18 @@ RZRoutingTest >> testWithItsMachineExcludedTheNextRankTakesIt [
 	decision := routing decisionFor: 'db-2' excluding: { dead }.
 	self assert: decision endpoint equals: next.
 	self assert: decision rank equals: 2
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testWithoutAHostListOrAnyoneToAskADatabaseStays [
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	self member: 'node2' busy: 0.
+	routing hostNames: #(  ).
+	self assert: (routing betterHomeFor: 'db-2' excluding: #(  )) isNil.
+	routing
+		hostNames: #( 'node1' 'node2' );
+		loadPlacement: nil.
+	self assert: (routing betterHomeFor: 'db-2' excluding: #(  )) isNil
 ]
 
 

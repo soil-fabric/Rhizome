@@ -11,6 +11,8 @@ In this order:
 
 #decisionFor:excluding: asks the same with endpoints that are out of the question, which is how a caller goes on after one took no connection. The decision names the #rank it settled on.
 
+#betterHomeFor:excluding: is the other way round, for a database this image holds: is there a machine ranked before this one that has an image to take it? Whether it is open here is not asked - that it is is why the question is put. Handing it over is the caller's.
+
 What it is given, and nothing else is read - except that #hostNames, #ownHostName and #ranking, where they were not given, are read from the node (RZNode>>hostNames, #ownHostName, #ranking), which holds them once for every question; a value that was given wins:
 - #node, asked #hasOpenDatabase: at every question, or nil;
 - #serviceName, the service the images are asked for ('apptive-base');
@@ -36,10 +38,38 @@ Class {
 }
 
 { #category : 'deciding' }
+RZRouting >> betterHomeFor: aDatabaseId excluding: anEndpointCollection [
+	"Where a database open in this image would be better off: a forward to an image on
+	a machine ranked before this one, the first of the ranking that has one, or nil
+	where it may stay. A machine that is not in the first #ranksTried counts as
+	behind all of them. An endpoint in anEndpointCollection is no home."
+
+	| hosts ownHost ranked ownRank |
+	loadPlacement ifNil: [ ^ nil ].
+	hosts := self effectiveHostNames.
+	ownHost := self effectiveOwnHostName.
+	(hosts isNil or: [ hosts isEmpty or: [ ownHost isNil ] ]) ifTrue: [ ^ nil ].
+	ranked := (self effectiveRanking rankHostNames: hosts forKey: aDatabaseId) asArray.
+	ownRank := ranked indexOf: ownHost ifAbsent: [ ranked size + 1 ].
+	1 to: (self ranksTried min: ownRank - 1) do: [ :rank |
+		(loadPlacement
+			 endpointServing: serviceName
+			 onHost: (ranked at: rank)
+			 excluding: anEndpointCollection) ifNotNil: [ :chosen |
+			^ (RZRoutingDecision forward: chosen key)
+				  reason: #placement;
+				  rankOneHost: ranked first;
+				  rank: rank;
+				  busy: chosen value;
+				  yourself ] ].
+	^ nil
+]
+
+
+{ #category : 'deciding' }
 RZRouting >> decisionFor: aDatabaseId [
 	^ self decisionFor: aDatabaseId excluding: #(  )
 ]
-
 
 { #category : 'deciding' }
 RZRouting >> decisionFor: aDatabaseId excluding: anEndpointCollection [
@@ -78,7 +108,6 @@ RZRouting >> decisionFor: aDatabaseId excluding: anEndpointCollection [
 		yourself
 ]
 
-
 { #category : 'private' }
 RZRouting >> decisionOnOwnHost: aCandidateOrNil rank: anInteger [
 	"This machine's turn: a clearly lighter image beside this one, else here."
@@ -98,7 +127,6 @@ RZRouting >> decisionOnOwnHost: aCandidateOrNil rank: anInteger [
 				busy: aCandidateOrNil value;
 				yourself ]
 ]
-
 
 { #category : 'private' }
 RZRouting >> effectiveHostNames [
@@ -178,7 +206,6 @@ RZRouting >> ranksTried [
 
 	^ 3
 ]
-
 
 { #category : 'accessing' }
 RZRouting >> serviceName [
