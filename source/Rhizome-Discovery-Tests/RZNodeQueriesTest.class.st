@@ -66,6 +66,18 @@ RZNodeQueriesTest >> setUp [
 ]
 
 { #category : 'tests' }
+RZNodeQueriesTest >> testAMachineWhoseImagesAllSaidGoodbyeIsNoMachineOfTheService [
+	| leaving |
+	self member: 9101 on: 'node3' busy: 1.
+	leaving := self member: 9102 on: 'node2' busy: 1.
+	gossiper
+		recordMember: leaving
+		values: { RZNode leavingKey -> true } asDictionary
+		seenAt: nil.
+	self assert: (node hostsOfService: 'apptive-base') equals: #( 'node3' )
+]
+
+{ #category : 'tests' }
 RZNodeQueriesTest >> testAMemberOutsideTheFreshnessIsLeftOut [
 
 	| stale |
@@ -78,6 +90,22 @@ RZNodeQueriesTest >> testAMemberOutsideTheFreshnessIsLeftOut [
 	self assert: (node endpointsServing: 'apptive-base') equals: #( 'node2:9101' ).
 	self assert: (node hostsOfService: 'apptive-base') equals: #( 'node2' ).
 	self assert: (node membersOffering: 'apptive-base') size equals: 2
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testAMemberThatSaidGoodbyeIsLeftOut [
+	| leaving |
+	self member: 9101 on: 'node2' busy: 5.
+	leaving := self member: 9102 on: 'node2' busy: 0.
+	self member: leaving opens: 'db-1' as: #primary.
+	gossiper
+		recordMember: leaving
+		values: { RZNode leavingKey -> true } asDictionary
+		seenAt: nil.
+	self
+		assert: (node endpointsServing: 'apptive-base' forKey: 'db-1')
+		equals: #( 'node2:9101' ).
+	self assert: (node endpointsServing: 'apptive-base') equals: #( 'node2:9101' )
 ]
 
 { #category : 'tests' }
@@ -189,6 +217,13 @@ RZNodeQueriesTest >> testNodesOfAServiceAreOrderedByLoadAndEqualOnesByEndpoint [
 		assert: (node endpointsServing: 'apptive-base')
 		equals: #( 'node1:9104' 'node3:9102' 'node2:9101' ).
 	self assertEmpty: (node endpointsServing: 'other')
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testSayingGoodbyeMarksTheOwnImage [
+	self deny: (node discovery isLeaving: gossiper localEndpoint).
+	node sayGoodbye.
+	self assert: (node discovery isLeaving: gossiper localEndpoint)
 ]
 
 { #category : 'tests' }

@@ -214,6 +214,16 @@ RZDiscovery >> includesMember: aGossipEndpoint [
 ]
 
 { #category : 'accessing' }
+RZDiscovery >> isLeaving: aGossipEndpoint [
+	"Whether that member has said that it is about to stop, RZNode>>sayGoodbye."
+
+	^ (gossiper
+		   valueOfKey: RZNode leavingKey
+		   atMember: aGossipEndpoint
+		   ifAbsent: [ false ]) = true
+]
+
+{ #category : 'accessing' }
 RZDiscovery >> lastSeen: aGossipEndpoint [
 	"When this image last saw that member's own heartbeat move forward, or nil
 	while nothing has ever been heard from it. That difference is the point: it
@@ -272,15 +282,16 @@ RZDiscovery >> membersOffering: aServiceName [
 { #category : 'accessing' }
 RZDiscovery >> membersOffering: aServiceName within: aDuration [
 	"The members of #membersOffering: that were heard of within that time, as an
-	array. Without a failure detector a member that is gone stays in the table for
+	array, without those that have said they are leaving (#isLeaving:). Without a failure detector a member that is gone stays in the table for
 	good, and the time since #lastSeen: is what keeps it out."
 
 	| now |
 	now := gossiper clock now.
 	^ (self membersOffering: aServiceName) asArray select: [ :each |
-		  (self lastSeen: each)
-			  ifNil: [ false ]
-			  ifNotNil: [ :seen | now - seen <= aDuration ] ]
+		  (self isLeaving: each) not and: [
+			  (self lastSeen: each)
+				  ifNil: [ false ]
+				  ifNotNil: [ :seen | now - seen <= aDuration ] ] ]
 ]
 
 { #category : 'accessing' }

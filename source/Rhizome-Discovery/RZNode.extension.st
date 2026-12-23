@@ -60,6 +60,14 @@ RZNode class >> knownServices [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode class >> leavingKey [
+	"The key a node publishes that it is going away under, true as its value. Gone
+	with the next incarnation of the image, whose state starts over."
+
+	^ 'leaving'
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode class >> serviceKeyFor: aServiceName [
 	^ self servicePrefix , aServiceName
 ]
@@ -370,6 +378,16 @@ RZNode >> sayOpenDatabasesByKey: aDictionaryOfIdsAndRoles [
 ]
 
 { #category : '*Rhizome-Discovery' }
+RZNode >> sayGoodbye [
+	"This image is about to stop: say so, so that the others hand it nothing more.
+	It keeps serving what reaches it and keeps gossiping - the caller stops the
+	gossiper once the word has had a few rounds to travel. Without a gossiper there
+	is nobody to tell."
+
+	gossiper ifNotNil: [ gossiper stateAt: self class leavingKey put: true ]
+]
+
+{ #category : '*Rhizome-Discovery' }
 RZNode >> seeds [
 	"Where this node starts asking. Answers gossip endpoints."
 	^ gossiper seedNodes
@@ -426,10 +444,8 @@ RZNode >> withdraws: aServiceName [
 	taken out of #services and, with a gossiper, its key is deleted, so that the
 	others read it as absent.
 
-	Nothing calls this yet: a container is one service, and what happens when an
-	image shuts down - withdrawing its services and databases, and speaking a few
-	rounds more so that the deletions arrive - belongs to an orderly leave, which is
-	the failure detector's business."
+	Nothing calls this: a container is one service, and an image that shuts down
+	says so as a whole, see #sayGoodbye."
 
 	gossiper ifNotNil: [
 		gossiper removeStateAt: (self class serviceKeyFor: aServiceName) ].
