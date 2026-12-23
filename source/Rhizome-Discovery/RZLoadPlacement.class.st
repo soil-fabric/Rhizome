@@ -1,7 +1,7 @@
 "
 Which image on a machine a request is handed to, by how busy the images say they are.
 
-One question, #endpointServing:onHost:, for a service and a machine. The answer is a candidate - 'address:port' -> its busy value - or nil.
+One question, #endpointServing:onHost:excluding:, for a service and a machine; endpoints in the excluded collection are no candidates, and #endpointServing:onHost: excludes none. The answer is a candidate - 'address:port' -> its busy value - or nil.
 
 - *On another machine,* the choice is power of two choices: two different candidates are drawn at random and the less busy of the two wins, the draw deciding a tie. Not the least busy of all: a value is a few seconds old, and every image choosing by it would pick the same one.
 - *On this image's own machine,* the answer is nil - stay local - unless another image there is lighter than this one by at least #loadGap, in which case it is the least busy of those, one of them at random where several are equally light. Below the gap the difference is within what the values can tell apart. This image is never among the candidates; it is the one the others are held against.
@@ -61,14 +61,22 @@ RZLoadPlacement >> drawFrom: anInteger [
 
 { #category : 'accessing' }
 RZLoadPlacement >> endpointServing: aServiceName onHost: aHostName [
+	^ self endpointServing: aServiceName onHost: aHostName excluding: #(  )
+]
+
+
+{ #category : 'accessing' }
+RZLoadPlacement >> endpointServing: aServiceName onHost: aHostName excluding: anEndpointCollection [
 	"The candidate chosen on that machine - 'address:port' -> busy value - or nil;
-	see the class comment for what each means."
+	see the class comment for what each means. An endpoint in anEndpointCollection
+	is no candidate: one that just took no connection."
 
 	| candidates ownEndpoint |
-	candidates := discovery
-		              candidatesServing: aServiceName
-		              onHost: aHostName
-		              within: freshness.
+	candidates := (discovery
+		               candidatesServing: aServiceName
+		               onHost: aHostName
+		               within: freshness) reject: [ :each |
+		              anEndpointCollection includes: each key ].
 	ownEndpoint := discovery
 		               endpointOfService: aServiceName
 		               on: discovery localMember.

@@ -3,18 +3,22 @@ The rule by which an image decides where a request for a database goes: answers 
 
 In this order:
 1. The database is open in this image, as the node asks the one that holds the databases (RZNode>>hasOpenDatabase:, not the gossip list #openDatabases, which lags behind): local, reason #open. Without a node this step is skipped.
-2. Otherwise the host ranked first for it over the configured host list. With no host list, or no name for this machine, nothing is placed: local, reason #unplaced.
-3. Rank 1 is this machine: the load placement is asked (#endpointServing:onHost:). Nobody clearly lighter beside this image: local, reason #placement. Otherwise forward to that image, reason #load, with its busy value.
-4. Rank 1 is another machine: the load placement is asked for an image there. One is known: forward, reason #placement. None is: local, reason #fallback - on a shared disk any image can open the database. With separate disks this is where #retry will come from.
+2. Otherwise the configured host list is ranked for it. With no host list, or no name for this machine, nothing is placed: local, reason #unplaced.
+3. The first #ranksTried machines are asked in rank order, so that a database whose machine is gone is taken by the next one by every image alike:
+- this machine: the load placement is asked for an image beside this one. Nobody clearly lighter: local, reason #placement at rank 1, #fallback further down. Otherwise forward to that image, reason #load, with its busy value.
+- another machine: the load placement is asked for an image there. One is known: forward, reason #placement. None is: the next machine.
+4. None of them had an image: local, reason #fallback - on a shared disk any image can open the database. With separate disks this is where #retry will come from.
+
+#decisionFor:excluding: asks the same with endpoints that are out of the question, which is how a caller goes on after one took no connection. The decision names the #rank it settled on.
 
 What it is given, and nothing else is read - except that #hostNames, #ownHostName and #ranking, where they were not given, are read from the node (RZNode>>hostNames, #ownHostName, #ranking), which holds them once for every question; a value that was given wins:
 - #node, asked #hasOpenDatabase: at every question, or nil;
 - #serviceName, the service the images are asked for ('apptive-base');
 - #hostNames, the machine list as the deployment wrote it, and #ownHostName, this machine's name in that list;
 - #ranking, anything that answers #rankHostNames:forKey: with the names best first (RZRendezvousHashingStrategy does); routing names no hash and Rhizome-Core stays free of them;
-- #loadPlacement, anything that answers #endpointServing:onHost: with 'address:port' -> busy or nil (RZLoadPlacement does), or nil where this image takes no part in a cluster: then there is nobody to hand on to.
+- #loadPlacement, anything that answers #endpointServing:onHost:excluding: with 'address:port' -> busy or nil (RZLoadPlacement does), or nil where this image takes no part in a cluster: then there is nobody to hand on to.
 
-The switch for load and the freshness belong to the load placement, not here. Built at every question, as ApptiveGridNode builds a load placement, a changed switch counts at once; held across questions, it is as frozen as the load placement it holds. Rank 1 is compared with #ownHostName; RZLoadPlacement recognises this machine by the endpoint this image published - the two agree where APPTIVE_ENDPOINT and the host list name the machine alike.
+The switch for load and the freshness belong to the load placement, not here. Built at every question, as ApptiveGridNode builds a load placement, a changed switch counts at once; held across questions, it is as frozen as the load placement it holds. A ranked machine is compared with #ownHostName; RZLoadPlacement recognises this machine by the endpoint this image published - the two agree where APPTIVE_ENDPOINT and the host list name the machine alike.
 "
 Class {
 	#name : 'RZRouting',
@@ -33,44 +37,68 @@ Class {
 
 { #category : 'deciding' }
 RZRouting >> decisionFor: aDatabaseId [
+	^ self decisionFor: aDatabaseId excluding: #(  )
+]
+
+
+{ #category : 'deciding' }
+RZRouting >> decisionFor: aDatabaseId excluding: anEndpointCollection [
 	"see the class comment for the order of the questions"
 
-	| rankOne chosen hosts ownHost |
+	| hosts ownHost ranked |
 	(node notNil and: [ node hasOpenDatabase: aDatabaseId ]) ifTrue: [
 		^ RZRoutingDecision local reason: #open; yourself ].
 	hosts := self effectiveHostNames.
 	ownHost := self effectiveOwnHostName.
 	(hosts isNil or: [ hosts isEmpty or: [ ownHost isNil ] ]) ifTrue: [
 		^ RZRoutingDecision local reason: #unplaced; yourself ].
-	rankOne := (self effectiveRanking rankHostNames: hosts forKey: aDatabaseId) first.
-	chosen := loadPlacement ifNotNil: [ :each |
-		each endpointServing: serviceName onHost: rankOne ].
-	rankOne = ownHost ifTrue: [
-		^ chosen
-			ifNil: [
-				RZRoutingDecision local
-					reason: #placement;
-					rankOneHost: rankOne;
-					yourself ]
-			ifNotNil: [
-				(RZRoutingDecision forward: chosen key)
-					reason: #load;
-					rankOneHost: rankOne;
-					busy: chosen value;
-					yourself ] ].
-	^ chosen
+	ranked := self effectiveRanking rankHostNames: hosts forKey: aDatabaseId.
+	1 to: (self ranksTried min: ranked size) do: [ :rank |
+		| host chosen |
+		host := ranked at: rank.
+		chosen := loadPlacement ifNotNil: [ :each |
+			each
+				endpointServing: serviceName
+				onHost: host
+				excluding: anEndpointCollection ].
+		host = ownHost ifTrue: [
+			^ (self decisionOnOwnHost: chosen rank: rank)
+				rankOneHost: ranked first;
+				yourself ].
+		chosen ifNotNil: [
+			^ (RZRoutingDecision forward: chosen key)
+				reason: #placement;
+				rankOneHost: ranked first;
+				rank: rank;
+				busy: chosen value;
+				yourself ] ].
+	^ RZRoutingDecision local
+		reason: #fallback;
+		rankOneHost: ranked first;
+		yourself
+]
+
+
+{ #category : 'private' }
+RZRouting >> decisionOnOwnHost: aCandidateOrNil rank: anInteger [
+	"This machine's turn: a clearly lighter image beside this one, else here."
+
+	^ aCandidateOrNil
 		ifNil: [
 			RZRoutingDecision local
-				reason: #fallback;
-				rankOneHost: rankOne;
+				reason: (anInteger = 1
+						 ifTrue: [ #placement ]
+						 ifFalse: [ #fallback ]);
+				rank: anInteger;
 				yourself ]
 		ifNotNil: [
-			(RZRoutingDecision forward: chosen key)
-				reason: #placement;
-				rankOneHost: rankOne;
-				busy: chosen value;
+			(RZRoutingDecision forward: aCandidateOrNil key)
+				reason: #load;
+				rank: anInteger;
+				busy: aCandidateOrNil value;
 				yourself ]
 ]
+
 
 { #category : 'private' }
 RZRouting >> effectiveHostNames [
@@ -142,6 +170,15 @@ RZRouting >> ranking: anObject [
 
 	ranking := anObject
 ]
+
+{ #category : 'accessing' }
+RZRouting >> ranksTried [
+	"How many machines of the ranking are asked for an image before the database is
+	opened here: the primary, the secondary and the tertiary."
+
+	^ 3
+]
+
 
 { #category : 'accessing' }
 RZRouting >> serviceName [

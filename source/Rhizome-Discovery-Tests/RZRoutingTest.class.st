@@ -90,10 +90,36 @@ RZRoutingTest >> testAMachineWithoutAKnownImageFallsBackToLocal [
 ]
 
 { #category : 'tests' }
+RZRoutingTest >> testAMachineWithoutAnImageHandsOnToTheNextRank [
+	| decision endpoint |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' )).
+	endpoint := self member: 'node3' busy: 1.
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isForward.
+	self assert: decision endpoint equals: endpoint.
+	self assert: decision reason equals: #placement.
+	self assert: decision rank equals: 2.
+	self assert: decision rankOneHost equals: 'node2'
+]
+
+
+{ #category : 'tests' }
 RZRoutingTest >> testARoutingWithoutANodeSkipsTheOpenQuestion [
 	routing node: nil.
 	self assert: (routing decisionFor: 'db-1') reason equals: #placement
 ]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAnExcludedEndpointLeavesTheOtherImageOfItsMachine [
+	| first second decision |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	first := self member: 'node2' busy: 0.
+	second := self member: 'node2' busy: 5.
+	decision := routing decisionFor: 'db-2' excluding: { first }.
+	self assert: decision endpoint equals: second.
+	self assert: decision rank equals: 1
+]
+
 
 { #category : 'tests' }
 RZRoutingTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
@@ -130,6 +156,18 @@ RZRoutingTest >> testAnotherMachineIsForwardedToAnImageThere [
 	self assert: decision rankOneHost equals: 'node2'.
 	self assert: decision busy equals: 4
 ]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAsSecondRankThisMachineTakesItAsFallback [
+	| decision |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	self member: 'node3' busy: 0.
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isLocal.
+	self assert: decision reason equals: #fallback.
+	self assert: decision rank equals: 2
+]
+
 
 { #category : 'tests' }
 RZRoutingTest >> testNoHostListOrNoOwnNameMeansUnplacedAndLocal [
@@ -176,6 +214,19 @@ RZRoutingTest >> testOnItsOwnMachineWithNobodyLighterItStaysLocal [
 	self assert: decision reason equals: #placement.
 	self assert: decision rankOneHost equals: 'node1'
 ]
+
+{ #category : 'tests' }
+RZRoutingTest >> testOnlyTheFirstThreeRanksAreAsked [
+	| decision |
+	routing
+		hostNames: #( 'node1' 'node2' 'node3' 'node4' );
+		ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node4' 'node1' )).
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isLocal.
+	self assert: decision reason equals: #fallback.
+	self assert: decision rank isNil
+]
+
 
 { #category : 'tests' }
 RZRoutingTest >> testTheLoadSwitchBelongsToTheLoadPlacementItIsHanded [
@@ -234,6 +285,18 @@ RZRoutingTest >> testValuesThatWereGivenWinOverTheNodes [
 	self assert: (routing decisionFor: 'db-1') reason equals: #placement.
 	self assert: (routing decisionFor: 'db-1') rankOneHost equals: 'node1'
 ]
+
+{ #category : 'tests' }
+RZRoutingTest >> testWithItsMachineExcludedTheNextRankTakesIt [
+	| dead next decision |
+	routing ranking: (RZScriptedRanking answering: #( 'node2' 'node3' 'node1' )).
+	dead := self member: 'node2' busy: 0.
+	next := self member: 'node3' busy: 0.
+	decision := routing decisionFor: 'db-2' excluding: { dead }.
+	self assert: decision endpoint equals: next.
+	self assert: decision rank equals: 2
+]
+
 
 { #category : 'tests' }
 RZRoutingTest >> testWithoutAKeeperNothingIsOpen [
