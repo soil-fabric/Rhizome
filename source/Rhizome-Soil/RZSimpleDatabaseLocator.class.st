@@ -4,8 +4,8 @@ Class {
 	#instVars : [
 		'host'
 	],
-	#category : 'Rhizome-Core',
-	#package : 'Rhizome-Core'
+	#category : 'Rhizome-Soil',
+	#package : 'Rhizome-Soil'
 }
 
 { #category : 'accessing' }

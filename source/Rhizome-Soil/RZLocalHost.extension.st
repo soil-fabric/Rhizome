@@ -11,6 +11,11 @@ RZLocalHost >> createDatabaseWithId: aString [
 ]
 
 { #category : '*Rhizome-Soil' }
+RZLocalHost >> databaseLocator [
+	^ self defaultDatabaseLocator
+]
+
+{ #category : '*Rhizome-Soil' }
 RZLocalHost >> databaseWithId: aString [ 
 	| path |
 	path := self databaseLocator pathForId: aString.
@@ -25,4 +30,11 @@ RZLocalHost >> databaseWithId: aString ifAbsent: aBlock [
 	^ path exists 
 		ifTrue: [ Soil path: path ]
 		ifFalse: aBlock 
+]
+
+{ #category : '*Rhizome-Soil' }
+RZLocalHost >> defaultDatabaseLocator [
+	^ RZSimpleDatabaseLocator new
+		host: self;
+		yourself
 ]

@@ -2,8 +2,7 @@ Class {
 	#name : 'RZLocalHost',
 	#superclass : 'RZHost',
 	#instVars : [
-		'basePath',
-		'databaseLocator'
+		'basePath'
 	],
 	#category : 'Rhizome-Core',
 	#package : 'Rhizome-Core'
@@ -22,19 +21,6 @@ RZLocalHost >> basePath: aString [
 { #category : 'as yet unclassified' }
 RZLocalHost >> cluster: aRZCluster [ 
 	cluster := aRZCluster 
-]
-
-{ #category : 'accessing' }
-RZLocalHost >> databaseLocator [
-	^ databaseLocator ifNil: [ 
-		databaseLocator := self defaultDatabaseLocator ]
-]
-
-{ #category : 'as yet unclassified' }
-RZLocalHost >> defaultDatabaseLocator [
-	^ RZSimpleDatabaseLocator new
-		host: self;
-		yourself 
 ]
 
 { #category : 'testing' }
