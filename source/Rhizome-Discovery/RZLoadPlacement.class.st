@@ -67,21 +67,37 @@ RZLoadPlacement >> endpointServing: aServiceName onHost: aHostName [
 
 { #category : 'accessing' }
 RZLoadPlacement >> endpointServing: aServiceName onHost: aHostName excluding: anEndpointCollection [
-	"The candidate chosen on that machine - 'address:port' -> busy value - or nil;
-	see the class comment for what each means. An endpoint in anEndpointCollection
-	is no candidate: one that just took no connection."
+	"Among the images that named no pool."
+
+	^ self
+		  endpointServing: aServiceName
+		  onHost: aHostName
+		  inPool: nil
+		  excluding: anEndpointCollection
+]
+
+{ #category : 'accessing' }
+RZLoadPlacement >> endpointServing: aServiceName onHost: aHostName inPool: aPoolName excluding: anEndpointCollection [
+	"The candidate chosen on that machine among the images of that pool -
+	'address:port' -> busy value - or nil; see the class comment for what each
+	means. An endpoint in anEndpointCollection is no candidate: one that just took
+	no connection. Where this image is on that machine but serves another pool, it
+	is not the one the others are held against: the choice is made as on another
+	machine."
 
 	| candidates ownEndpoint |
 	candidates := (discovery
 		               candidatesServing: aServiceName
 		               onHost: aHostName
+		               inPool: aPoolName
 		               within: freshness) reject: [ :each |
 		              anEndpointCollection includes: each key ].
 	ownEndpoint := discovery
 		               endpointOfService: aServiceName
 		               on: discovery localMember.
 	(ownEndpoint notNil and: [
-		 (discovery hostOfEndpoint: ownEndpoint) = aHostName ]) ifTrue: [
+		 (discovery hostOfEndpoint: ownEndpoint) = aHostName and: [
+			 (discovery poolOf: discovery localMember) = aPoolName ] ]) ifTrue: [
 		^ byLoad
 			  ifTrue: [ self lighterAmong: candidates than: ownEndpoint ]
 			  ifFalse: [ nil ] ].

@@ -24,6 +24,23 @@ RZLoadPlacementTest >> member: aHostName busy: aNumber [
 ]
 
 { #category : 'running' }
+RZLoadPlacementTest >> member: aHostName busy: aNumber pool: aPoolName [
+	"Another image on that machine that serves that pool, heard of just now."
+
+	| endpoint |
+	port := port + 1.
+	endpoint := GossipEndpoint address: #[ 127 0 0 1 ] port: port.
+	gossiper
+		recordMember: endpoint
+		values: {
+				((RZNode serviceKeyFor: 'apptive-base') -> (aHostName , ':' , port asString)).
+				(RZNode busyKey -> aNumber).
+				(RZNode poolKey -> aPoolName) } asDictionary
+		seenAt: gossiper clock now.
+	^ aHostName , ':' , port asString
+]
+
+{ #category : 'running' }
 RZLoadPlacementTest >> member: aHostName busy: aNumber seenSecondsAgo: seconds [
 	"Another image on that machine, last heard of that long ago; its endpoint for
 	the service is returned as it is published. A busy of nil publishes none."
@@ -112,6 +129,23 @@ RZLoadPlacementTest >> testNothingPublishedByThisImageCountsAsIdle [
 ]
 
 { #category : 'tests' }
+RZLoadPlacementTest >> testOnItsOwnMachineAnImageOfAnotherPoolIsNotHeldAgainstThisOne [
+	"This image serves no pool: for a pool it is not the one that stays local, and
+	whichever image of the pool is here is chosen, lighter or not."
+
+	| paid |
+	self ownBusy: 0.
+	paid := self member: 'node1' busy: 9 pool: 'paid'.
+	self
+		assert: (placement
+				 endpointServing: 'apptive-base'
+				 onHost: 'node1'
+				 inPool: 'paid'
+				 excluding: #(  )) key
+		equals: paid
+]
+
+{ #category : 'tests' }
 RZLoadPlacementTest >> testOnItsOwnMachineEqualLeastOnesAreToldApartByTheDraw [
 
 	| first second |
@@ -138,6 +172,27 @@ RZLoadPlacementTest >> testOnItsOwnMachineItStaysLocalWhenNoneIsLighter [
 ]
 
 { #category : 'tests' }
+RZLoadPlacementTest >> testOnItsOwnMachineItsOwnPoolIsChosenAsBefore [
+	| lighter |
+	gossiper stateAt: RZNode poolKey put: 'paid'.
+	self ownBusy: 8.
+	self member: 'node1' busy: 0 pool: 'free'.
+	self assert: (placement
+			 endpointServing: 'apptive-base'
+			 onHost: 'node1'
+			 inPool: 'paid'
+			 excluding: #(  )) isNil.
+	lighter := self member: 'node1' busy: 2 pool: 'paid'.
+	self
+		assert: (placement
+				 endpointServing: 'apptive-base'
+				 onHost: 'node1'
+				 inPool: 'paid'
+				 excluding: #(  )) key
+		equals: lighter
+]
+
+{ #category : 'tests' }
 RZLoadPlacementTest >> testOnItsOwnMachineTheLeastBusyOfTheLighterOnesWins [
 
 	| least |
@@ -159,6 +214,26 @@ RZLoadPlacementTest >> testOnItsOwnMachineThisImageIsNeverItsOwnChoice [
 	placement loadGap: 0.
 	self ownBusy: 9.
 	self assert: (placement endpointServing: 'apptive-base' onHost: 'node1') isNil
+]
+
+{ #category : 'tests' }
+RZLoadPlacementTest >> testOnlyImagesOfThePoolAreCandidates [
+	| paid |
+	self member: 'node2' busy: 0 pool: 'free'.
+	self member: 'node2' busy: 0.
+	paid := self member: 'node2' busy: 7 pool: 'paid'.
+	self
+		assert: (placement
+				 endpointServing: 'apptive-base'
+				 onHost: 'node2'
+				 inPool: 'paid'
+				 excluding: #(  )) key
+		equals: paid.
+	self assert: (placement
+			 endpointServing: 'apptive-base'
+			 onHost: 'node2'
+			 inPool: 'enterprise'
+			 excluding: #(  )) isNil
 ]
 
 { #category : 'tests' }
@@ -225,4 +300,14 @@ RZLoadPlacementTest >> testTheLighterOfTwoDrawnWinsAndTheDrawDecidesATie [
 RZLoadPlacementTest >> testThereIsNobodyToChooseWhereNobodyWasHeardOf [
 
 	self assert: (placement endpointServing: 'apptive-base' onHost: 'node2') isNil
+]
+
+{ #category : 'tests' }
+RZLoadPlacementTest >> testWithoutAPoolOnlyImagesThatNamedNoneAreCandidates [
+	| plain |
+	self member: 'node2' busy: 0 pool: 'paid'.
+	plain := self member: 'node2' busy: 7.
+	self
+		assert: (placement endpointServing: 'apptive-base' onHost: 'node2') key
+		equals: plain
 ]

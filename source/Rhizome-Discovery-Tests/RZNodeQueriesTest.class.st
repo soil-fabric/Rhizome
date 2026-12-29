@@ -109,6 +109,14 @@ RZNodeQueriesTest >> testAMemberThatSaidGoodbyeIsLeftOut [
 ]
 
 { #category : 'tests' }
+RZNodeQueriesTest >> testANodeWithoutAPoolPublishesNone [
+	node offers: 'apptive-base' at: 'node1:3601'.
+	node announceServices.
+	self assert: node pool isNil.
+	self assert: (node discovery poolOf: gossiper localEndpoint) isNil
+]
+
+{ #category : 'tests' }
 RZNodeQueriesTest >> testAnEndpointAppearsOnceWhenTheHolderIsOnThePrimaryHost [
 
 	| holder |
@@ -141,6 +149,14 @@ RZNodeQueriesTest >> testConfigureFromTakesHostsAsACollection [
 
 	node configureFrom: (Dictionary newFrom: { 'hosts' -> #( 'alpha' 'beta' ) }).
 	self assert: node hostNames equals: #( 'alpha' 'beta' )
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testConfigureFromTakesThePool [
+	node configureFrom: { 'pool' -> ' paid ' } asDictionary.
+	self assert: node pool equals: 'paid'.
+	node configureFrom: { 'pool' -> '' } asDictionary.
+	self assert: node pool equals: 'paid'
 ]
 
 { #category : 'tests' }
@@ -259,6 +275,17 @@ RZNodeQueriesTest >> testTheNodesFreshnessIsTheDefaultOfTheQuestions [
 	self assertEmpty: (node endpointsServing: 'apptive-base').
 	node freshness: 60 seconds.
 	self assert: (node endpointsServing: 'apptive-base') equals: #( 'node2:9101' )
+]
+
+{ #category : 'tests' }
+RZNodeQueriesTest >> testThePoolGoesOutWithTheServices [
+	node
+		pool: 'paid';
+		offers: 'apptive-base' at: 'node1:3601'.
+	node announceServices.
+	self
+		assert: (node discovery poolOf: gossiper localEndpoint)
+		equals: 'paid'
 ]
 
 { #category : 'tests' }

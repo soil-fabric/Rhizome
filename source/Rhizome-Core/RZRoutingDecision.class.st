@@ -3,7 +3,7 @@ The answer to 'where does database X go?': handle it here, hand it to an image a
 
 - #local: open it in this image (or it is open here already).
 - #forward: hand the request to the image at #endpoint, an 'address:port' string - what discovery publishes for the service.
-- #retry: nobody can take it right now. Nothing in this stage answers it yet: while all databases are on a shared disk any image can open one, so where none of the ranked machines has an image the database falls back to #local (reason #fallback). With separate disks the same case becomes #retry, because no other image can open the database.
+- #retry: nobody can take it right now. While all databases are on a shared disk any image can open one, so where none of the ranked machines has an image the database falls back to #local (reason #fallback). With separate disks the same case becomes #retry, because no other image can open the database. Today it is answered in one case, reason #pool: the database belongs to a pool this image does not serve, and no image of that pool is known.
 
 The reason says why, in the caller's vocabulary for texts and counters: #open (already open here), #unplaced (no host list or own host name, so nothing is placed), #placement (a ranked machine takes it, see #rank), #load (it is this machine's turn and a clearly lighter image beside this one takes the request), #fallback (the machines ranked before have no image known: opened by this image, on this machine further down the ranking or because none of them had one).
 

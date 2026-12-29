@@ -11,7 +11,8 @@ Class {
 		'hostNames',
 		'ownHostName',
 		'ranking',
-		'freshness'
+		'freshness',
+		'pool'
 	],
 	#category : 'Rhizome-Core-Objects',
 	#package : 'Rhizome-Core',
@@ -175,6 +176,20 @@ RZNode >> ownHostName [
 { #category : 'accessing' }
 RZNode >> ownHostName: aString [
 	ownHostName := aString
+]
+
+{ #category : 'accessing' }
+RZNode >> pool [
+	"The pool this image serves, a name, or nil where none was set: then it serves
+	the databases that name no pool. An image is in exactly one pool; what a pool
+	is for is the deployment's business."
+
+	^ pool
+]
+
+{ #category : 'accessing' }
+RZNode >> pool: aString [
+	pool := aString
 ]
 
 { #category : 'accessing' }
