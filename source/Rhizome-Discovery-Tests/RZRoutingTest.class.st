@@ -35,6 +35,23 @@ RZRoutingTest >> member: aHostName busy: aNumber [
 ]
 
 { #category : 'running' }
+RZRoutingTest >> pools [
+	"The host list comes from the node: node1 and node3 are in 'paid', node2 and
+	node4 in 'free', node5 names no pool. This machine is node1."
+
+	node hosts: {
+			(RZHostDescription name: 'node1' pool: 'paid').
+			(RZHostDescription name: 'node2' pool: 'free').
+			(RZHostDescription name: 'node3' pool: 'paid').
+			(RZHostDescription name: 'node4' pool: 'free').
+			(RZHostDescription name: 'node5') }.
+	routing
+		hostNames: nil;
+		ranking:
+			(RZScriptedRanking answering: #( 'node2' 'node3' 'node4' 'node1' 'node5' ))
+]
+
+{ #category : 'running' }
 RZRoutingTest >> setUp [
 	super setUp.
 	port := 9001.
@@ -65,6 +82,21 @@ RZRoutingTest >> setUp [
 ]
 
 { #category : 'tests' }
+RZRoutingTest >> testADatabaseIsRankedOverTheMachinesOfItsPool [
+	"node2 is first of all machines, and no machine of 'paid': node3 is its primary."
+
+	| decision endpoint |
+	self pools.
+	self member: 'node2' busy: 0.
+	endpoint := self member: 'node3' busy: 4.
+	decision := (routing pool: 'paid') decisionFor: 'db-2'.
+	self assert: decision isForward.
+	self assert: decision endpoint equals: endpoint.
+	self assert: decision rank equals: 1.
+	self assert: decision rankOneHost equals: 'node3'
+]
+
+{ #category : 'tests' }
 RZRoutingTest >> testADatabaseOnlyInTheGossipListIsNotOpen [
 	"What is published through gossip lags behind; the decision asks the keeper."
 
@@ -76,6 +108,52 @@ RZRoutingTest >> testADatabaseOnlyInTheGossipListIsNotOpen [
 	decision := routing decisionFor: 'db-2'.
 	self assert: decision isForward.
 	self deny: decision reason equals: #open
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testADatabaseWithoutAPoolBelongsToTheMachinesThatNameNone [
+	"This machine is in 'paid': it hands on, and opens nothing where nobody is."
+
+	| decision endpoint |
+	self pools.
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isRetry.
+	self assert: decision reason equals: #pool.
+	self assert: decision rankOneHost equals: 'node5'.
+	endpoint := self member: 'node5' busy: 0.
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isForward.
+	self assert: decision endpoint equals: endpoint
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAMachineOfAnotherPoolNeverOpensTheDatabase [
+	"Where a machine of the pool would fall back to opening it, this one asks the
+	caller to come again - also where the pool has no machine at all."
+
+	| decision |
+	self pools.
+	self member: 'node3' busy: 0.
+	decision := (routing pool: 'free') decisionFor: 'db-2'.
+	self assert: decision isRetry.
+	self assert: decision reason equals: #pool.
+	self assert: decision rankOneHost equals: 'node2'.
+	decision := (routing pool: 'enterprise') decisionFor: 'db-2'.
+	self assert: decision isRetry.
+	self assert: decision reason equals: #pool
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAMachineOfThePoolWithoutAnImageHandsOnWithinThePool [
+	"node3 is gone: this machine is next in 'paid' and takes it, as it always did."
+
+	| decision |
+	self pools.
+	self member: 'node2' busy: 0.
+	decision := (routing pool: 'paid') decisionFor: 'db-2'.
+	self assert: decision isLocal.
+	self assert: decision reason equals: #fallback.
+	self assert: decision rank equals: 2
 ]
 
 { #category : 'tests' }
@@ -159,6 +237,22 @@ RZRoutingTest >> testAnOpenDatabaseIsLocalWhateverTheRank [
 	self assert: decision isLocal.
 	self assert: decision reason equals: #open.
 	self assert: decision rankOneHost isNil
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testAnOpenDatabaseOfAnotherPoolHasItsBetterHomeThere [
+	"What is open here stays served here, and the way out is the one a database on
+	the wrong machine always had."
+
+	| better endpoint |
+	self pools.
+	node databaseKeeper: (RZScriptedDatabaseKeeper holding: #( 'db-2' )).
+	self assert: ((routing pool: 'free') decisionFor: 'db-2') reason equals: #open.
+	endpoint := self member: 'node4' busy: 0.
+	better := routing betterHomeFor: 'db-2' excluding: #(  ).
+	self assert: better isForward.
+	self assert: better endpoint equals: endpoint.
+	self assert: better rank equals: 2
 ]
 
 { #category : 'tests' }
@@ -362,4 +456,18 @@ RZRoutingTest >> testWithoutAKeeperNothingIsOpen [
 	decision := routing decisionFor: 'db-1'.
 	self deny: decision reason equals: #open.
 	self assert: decision reason equals: #placement
+]
+
+{ #category : 'tests' }
+RZRoutingTest >> testWithoutPoolsInTheHostListEveryMachineIsRanked [
+	| decision endpoint |
+	node hostNames: #( 'node1' 'node2' 'node3' ).
+	routing
+		hostNames: nil;
+		ranking: (RZScriptedRanking answering: #( 'node2' 'node1' 'node3' )).
+	endpoint := self member: 'node2' busy: 0.
+	decision := routing decisionFor: 'db-2'.
+	self assert: decision isForward.
+	self assert: decision endpoint equals: endpoint.
+	self assert: node pool isNil
 ]

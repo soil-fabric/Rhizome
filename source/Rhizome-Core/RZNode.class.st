@@ -8,7 +8,7 @@ Class {
 		'openDatabases',
 		'databaseKeeper',
 		'gossiper',
-		'hostNames',
+		'hosts',
 		'ownHostName',
 		'ranking',
 		'freshness'
@@ -128,16 +128,44 @@ RZNode >> host: aRZHost [
 
 { #category : 'accessing' }
 RZNode >> hostNames [
-	"The machines of the deployment, as it wrote them: the list rendezvous hashing
-	ranks. Set once - from the configuration section, see #configureFrom: - and not
-	handed in with every question. Empty while none is set, which places nothing."
+	"The names of all machines of the deployment, as it wrote them, whatever their
+	pool; see #hosts. Empty while none is set, which places nothing."
 
-	^ hostNames ifNil: [ #(  ) ]
+	^ self hosts collect: [ :each | each name ]
 ]
 
 { #category : 'accessing' }
 RZNode >> hostNames: aCollectionOfNames [
-	hostNames := aCollectionOfNames asArray
+	"Machines that name no pool."
+
+	self hosts: aCollectionOfNames
+]
+
+{ #category : 'accessing' }
+RZNode >> hostNamesInPool: aPoolName [
+	"The machines of that pool, in the order of the host list: the list rendezvous
+	hashing ranks for a database of that pool. Nil is the pool of the machines that
+	name none."
+
+	^ (self hosts select: [ :each | each pool = aPoolName ]) collect: [ :each |
+		  each name ]
+]
+
+{ #category : 'accessing' }
+RZNode >> hosts [
+	"The machines of the deployment, all of them, each an RZHostDescription with its
+	name and its pool. Set once - from the configuration section, see
+	#configureFrom: - and not handed in with every question. Empty while none is
+	set."
+
+	^ hosts ifNil: [ #(  ) ]
+]
+
+{ #category : 'accessing' }
+RZNode >> hosts: aCollection [
+	"Descriptions, or what RZHostDescription class>>from: reads as one."
+
+	hosts := (aCollection collect: [ :each | RZHostDescription from: each ]) asArray
 ]
 
 { #category : 'testing' }
@@ -175,6 +203,18 @@ RZNode >> ownHostName [
 { #category : 'accessing' }
 RZNode >> ownHostName: aString [
 	ownHostName := aString
+]
+
+{ #category : 'accessing' }
+RZNode >> pool [
+	"The pool of the machine this node is on, as the host list says, and so the pool
+	of this node: a machine is in one pool and its images with it. Nil where the
+	machine names none or is not in the list."
+
+	^ self hosts
+		  detect: [ :each | each name = self ownHostName ]
+		  ifFound: [ :each | each pool ]
+		  ifNone: [ nil ]
 ]
 
 { #category : 'accessing' }

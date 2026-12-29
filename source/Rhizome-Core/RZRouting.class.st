@@ -17,6 +17,7 @@ What it is given, and nothing else is read - except that #hostNames, #ownHostNam
 - #node, asked #hasOpenDatabase: at every question, or nil;
 - #serviceName, the service the images are asked for ('apptive-base');
 - #hostNames, the machine list as the deployment wrote it, and #ownHostName, this machine's name in that list;
+- #pool, the pool the database belongs to, or nil where it names none. The machines ranked are those of that pool (RZNode>>hostNamesInPool:); #hostNames that were handed in are taken as they are;
 - #ranking, anything that answers #rankHostNames:forKey: with the names best first (RZRendezvousHashingStrategy does); routing names no hash and Rhizome-Core stays free of them;
 - #loadPlacement, anything that answers #endpointServing:onHost:excluding: with 'address:port' -> busy or nil (RZLoadPlacement does), or nil where this image takes no part in a cluster: then there is nobody to hand on to.
 
@@ -31,7 +32,8 @@ Class {
 		'hostNames',
 		'ownHostName',
 		'ranking',
-		'loadPlacement'
+		'loadPlacement',
+		'pool'
 	],
 	#category : 'Rhizome-Core',
 	#package : 'Rhizome-Core'
@@ -81,7 +83,9 @@ RZRouting >> decisionFor: aDatabaseId excluding: anEndpointCollection [
 	hosts := self effectiveHostNames.
 	ownHost := self effectiveOwnHostName.
 	(hosts isNil or: [ hosts isEmpty or: [ ownHost isNil ] ]) ifTrue: [
-		^ RZRoutingDecision local reason: #unplaced; yourself ].
+		^ (self isOutsideThePoolWith: (hosts ifNil: [ #(  ) ]))
+			  ifTrue: [ RZRoutingDecision retry reason: #pool; yourself ]
+			  ifFalse: [ RZRoutingDecision local reason: #unplaced; yourself ] ].
 	ranked := self effectiveRanking rankHostNames: hosts forKey: aDatabaseId.
 	1 to: (self ranksTried min: ranked size) do: [ :rank |
 		| host chosen |
@@ -102,10 +106,17 @@ RZRouting >> decisionFor: aDatabaseId excluding: anEndpointCollection [
 				rank: rank;
 				busy: chosen value;
 				yourself ] ].
-	^ RZRoutingDecision local
-		reason: #fallback;
-		rankOneHost: ranked first;
-		yourself
+	^ (self isOutsideThePoolWith: hosts)
+		  ifTrue: [
+			  RZRoutingDecision retry
+				  reason: #pool;
+				  rankOneHost: ranked first;
+				  yourself ]
+		  ifFalse: [
+			  RZRoutingDecision local
+				  reason: #fallback;
+				  rankOneHost: ranked first;
+				  yourself ]
 ]
 
 { #category : 'private' }
@@ -130,9 +141,9 @@ RZRouting >> decisionOnOwnHost: aCandidateOrNil rank: anInteger [
 
 { #category : 'private' }
 RZRouting >> effectiveHostNames [
-	"What was handed in, else what the node was set to."
+	"What was handed in, else the machines of #pool in the node's host list."
 
-	^ hostNames ifNil: [ node ifNotNil: [ :each | each hostNames ] ]
+	^ hostNames ifNil: [ node ifNotNil: [ :each | each hostNamesInPool: pool ] ]
 ]
 
 { #category : 'private' }
@@ -153,6 +164,22 @@ RZRouting >> hostNames [
 { #category : 'accessing' }
 RZRouting >> hostNames: aCollection [
 	hostNames := aCollection
+]
+
+{ #category : 'testing' }
+RZRouting >> isOutsideThePoolWith: aHostNameCollection [
+	"Whether this machine belongs to another pool than the database, so that this
+	image must not open it: the database has a pool and this machine is not among
+	its machines, or it has none and the host list puts this machine into one. A
+	machine the host list does not know at all is not outside; it falls back as it
+	always did."
+
+	| ownHost |
+	ownHost := self effectiveOwnHostName.
+	(aHostNameCollection includes: ownHost) ifTrue: [ ^ false ].
+	pool ifNotNil: [ ^ true ].
+	^ hostNames isNil and: [
+		  node notNil and: [ node hostNames includes: ownHost ] ]
 ]
 
 { #category : 'accessing' }
@@ -185,6 +212,18 @@ RZRouting >> ownHostName [
 { #category : 'accessing' }
 RZRouting >> ownHostName: aString [
 	ownHostName := aString
+]
+
+{ #category : 'accessing' }
+RZRouting >> pool [
+	^ pool
+]
+
+{ #category : 'accessing' }
+RZRouting >> pool: aString [
+	"The pool the database asked about belongs to, or nil where it names none."
+
+	pool := aString
 ]
 
 { #category : 'accessing' }

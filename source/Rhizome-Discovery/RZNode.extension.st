@@ -163,8 +163,10 @@ RZNode >> configureFrom: aDictionary [
 
 	- 'seeds': where gossip starts asking, a line as #seedsFromConfiguration:
 	  reads it, or a collection of such entries. Needs a gossiper.
-	- 'hosts': the machines of the deployment, a collection of names or one line
-	  with the names separated by commas; see #hostNames.
+	- 'hosts': the machines of the deployment, a collection with a dictionary for
+	  each - 'name', 'pool' and whatever else is said about it - see #hosts. A bare
+	  name in the collection, or one line with the names separated by commas, is
+	  read as well: machines that name no pool.
 	- 'freshness': seconds, how recently a member must have been heard from to
 	  count; see #freshness.
 	- 'cluster': the cluster the gossiper belongs to (Gossiper>>cluster:), a string.
@@ -181,8 +183,8 @@ RZNode >> configureFrom: aDictionary [
 	seedNames isEmpty ifFalse: [
 		gossiper ifNil: [ ^ self error: 'seeds were configured, but this node has no gossiper' ].
 		self seedsFromConfiguration: ((seedNames collect: #asString) joinUsing: ',') ].
-	hostList := self namesFrom: (aDictionary at: 'hosts' ifAbsent: [ nil ]).
-	hostList isEmpty ifFalse: [ self hostNames: hostList ].
+	hostList := self hostsFrom: (aDictionary at: 'hosts' ifAbsent: [ nil ]).
+	hostList isEmpty ifFalse: [ self hosts: hostList ].
 	seconds := aDictionary at: 'freshness' ifAbsent: [ nil ].
 	seconds isNumber ifTrue: [ self freshness: seconds seconds ]
 ]
@@ -288,6 +290,18 @@ RZNode >> hasOpenDatabases: aDictionaryOfIdsAndRoles [
 
 	self openDatabases = aDictionaryOfIdsAndRoles ifTrue: [ ^ self ].
 	self sayOpenDatabasesByKey: aDictionaryOfIdsAndRoles
+]
+
+{ #category : '*Rhizome-Discovery' }
+RZNode >> hostsFrom: anObject [
+	"A host list as a configuration gives it: nil, a line with names separated by
+	commas, or a collection whose entries are names or dictionaries. Empty names
+	are dropped."
+
+	anObject ifNil: [ ^ #(  ) ].
+	anObject isString ifTrue: [ ^ self namesFrom: anObject ].
+	^ (anObject reject: [ :each | each isString and: [ each trimBoth isEmpty ] ])
+		  collect: [ :each | RZHostDescription from: each ]
 ]
 
 { #category : '*Rhizome-Discovery' }
