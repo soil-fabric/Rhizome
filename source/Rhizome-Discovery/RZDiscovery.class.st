@@ -91,19 +91,6 @@ RZDiscovery >> busyOf: aGossipEndpoint ifAbsent: aBlock [
 		  ifAbsent: aBlock
 ]
 
-{ #category : 'private' }
-RZDiscovery >> candidatesAmong: aMemberCollection serving: aServiceName [
-	"Those members as candidates for that service: 'address:port' -> 0 to 10, as an
-	array with the least busy first, equally busy ones ordered by endpoint."
-
-	^ (aMemberCollection collect: [ :each |
-		   (self endpointOfService: aServiceName on: each) -> (self busyOf: each) ])
-		  sort: [ :a :b |
-			  a value = b value
-				  ifTrue: [ a key <= b key ]
-				  ifFalse: [ a value < b value ] ]
-]
-
 { #category : 'accessing' }
 RZDiscovery >> candidatesByLoadServing: aServiceName onHost: aHostName within: aDuration [
 	"The same members as #candidatesServing:onHost:within:, least busy first."
@@ -120,22 +107,12 @@ RZDiscovery >> candidatesByLoadServing: aServiceName within: aDuration [
 	that the answer is the same every time it is asked. Only members heard of within
 	that time count; see #membersOffering:within:. Empty while nothing qualifies."
 
-	^ self
-		  candidatesAmong: (self membersOffering: aServiceName within: aDuration)
-		  serving: aServiceName
-]
-
-{ #category : 'accessing' }
-RZDiscovery >> candidatesServing: aServiceName onHost: aHostName inPool: aPoolName within: aDuration [
-	"As #candidatesServing:onHost:within:, of the members that serve that pool only
-	(#poolOf:). Nil is the pool of those that named none."
-
-	^ (self
-		   candidatesAmong:
-			   ((self membersOffering: aServiceName within: aDuration) select: [ :each |
-				    (self poolOf: each) = aPoolName ])
-		   serving: aServiceName) select: [ :each |
-		  (self hostOfEndpoint: each key) = aHostName ]
+	^ ((self membersOffering: aServiceName within: aDuration) collect: [ :each |
+		   (self endpointOfService: aServiceName on: each) -> (self busyOf: each) ])
+		  sort: [ :a :b |
+			  a value = b value
+				  ifTrue: [ a key <= b key ]
+				  ifFalse: [ a value < b value ] ]
 ]
 
 { #category : 'accessing' }
@@ -353,17 +330,6 @@ RZDiscovery >> openDatabasesOf: aGossipEndpoint [
 		 atMember: aGossipEndpoint) keysAndValuesDo: [ :key :role |
 		opened at: (RZNode databaseIdFrom: key) put: role ].
 	^ opened
-]
-
-{ #category : 'accessing' }
-RZDiscovery >> poolOf: aGossipEndpoint [
-	"The pool that member says it serves (RZNode>>pool), or nil: it named none, or
-	nothing has been heard from it."
-
-	^ gossiper
-		  valueOfKey: RZNode poolKey
-		  atMember: aGossipEndpoint
-		  ifAbsent: [ nil ]
 ]
 
 { #category : 'accessing' }

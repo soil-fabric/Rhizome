@@ -66,6 +66,25 @@ RZNodeQueriesTest >> setUp [
 ]
 
 { #category : 'tests' }
+RZNodeQueriesTest >> testAHostEntryKeepsWhatElseWasSaidAboutIt [
+	| entry |
+	node configureFrom: (Dictionary newFrom: { ('hosts' -> {
+				  (Dictionary newFrom: {
+						   ('name' -> 'alpha').
+						   ('pool' -> ' paid ').
+						   ('location' -> 'fra') }) }) }).
+	entry := node hosts first.
+	self assert: entry name equals: 'alpha'.
+	self assert: entry pool equals: 'paid'.
+	self assert: (entry properties at: 'location') equals: 'fra'.
+	self
+		should: [
+			node configureFrom:
+				(Dictionary newFrom: { ('hosts' -> { (Dictionary newFrom: { ('pool' -> 'paid') }) }) }) ]
+		raise: Error
+]
+
+{ #category : 'tests' }
 RZNodeQueriesTest >> testAMachineWhoseImagesAllSaidGoodbyeIsNoMachineOfTheService [
 	| leaving |
 	self member: 9101 on: 'node3' busy: 1.
@@ -109,14 +128,6 @@ RZNodeQueriesTest >> testAMemberThatSaidGoodbyeIsLeftOut [
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testANodeWithoutAPoolPublishesNone [
-	node offers: 'apptive-base' at: 'node1:3601'.
-	node announceServices.
-	self assert: node pool isNil.
-	self assert: (node discovery poolOf: gossiper localEndpoint) isNil
-]
-
-{ #category : 'tests' }
 RZNodeQueriesTest >> testAnEndpointAppearsOnceWhenTheHolderIsOnThePrimaryHost [
 
 	| holder |
@@ -152,11 +163,22 @@ RZNodeQueriesTest >> testConfigureFromTakesHostsAsACollection [
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testConfigureFromTakesThePool [
-	node configureFrom: { 'pool' -> ' paid ' } asDictionary.
-	self assert: node pool equals: 'paid'.
-	node configureFrom: { 'pool' -> '' } asDictionary.
-	self assert: node pool equals: 'paid'
+RZNodeQueriesTest >> testConfigureFromTakesHostsWithTheirPools [
+	"A bare name among them is a machine that names no pool."
+
+	node configureFrom: (Dictionary newFrom: { ('hosts' -> {
+				  (Dictionary newFrom: { ('name' -> 'node1'). ('pool' -> 'paid') }).
+				  (Dictionary newFrom: { ('name' -> 'node2'). ('pool' -> 'free') }).
+				  (Dictionary newFrom: { ('name' -> 'node3'). ('pool' -> 'paid') }).
+				  (Dictionary newFrom: { ('name' -> 'node4') }).
+				  'node5' }) }).
+	self
+		assert: node hostNames
+		equals: #( 'node1' 'node2' 'node3' 'node4' 'node5' ).
+	self assert: (node hostNamesInPool: 'paid') equals: #( 'node1' 'node3' ).
+	self assert: (node hostNamesInPool: 'free') equals: #( 'node2' ).
+	self assert: (node hostNamesInPool: nil) equals: #( 'node4' 'node5' ).
+	self assertEmpty: (node hostNamesInPool: 'enterprise')
 ]
 
 { #category : 'tests' }
@@ -278,14 +300,18 @@ RZNodeQueriesTest >> testTheNodesFreshnessIsTheDefaultOfTheQuestions [
 ]
 
 { #category : 'tests' }
-RZNodeQueriesTest >> testThePoolGoesOutWithTheServices [
-	node
-		pool: 'paid';
-		offers: 'apptive-base' at: 'node1:3601'.
-	node announceServices.
-	self
-		assert: (node discovery poolOf: gossiper localEndpoint)
-		equals: 'paid'
+RZNodeQueriesTest >> testThePoolOfANodeIsThePoolOfItsMachine [
+	"This node is on node1."
+
+	self assert: node pool isNil.
+	node hosts: {
+			(RZHostDescription name: 'node1' pool: 'paid').
+			(RZHostDescription name: 'node2' pool: 'free') }.
+	self assert: node pool equals: 'paid'.
+	node ownHostName: 'node2'.
+	self assert: node pool equals: 'free'.
+	node ownHostName: 'elsewhere'.
+	self assert: node pool isNil
 ]
 
 { #category : 'tests' }
