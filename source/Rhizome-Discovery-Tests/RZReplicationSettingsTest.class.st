@@ -30,8 +30,6 @@ RZReplicationSettingsTest >> testADirectoryWithoutAFileAnswersTheDefaults [
 	settings := RZReplicationSettings in: directory.
 	self assert: settings pool isNil.
 	self assert: settings targetPool isNil.
-	self assert: settings replicationFactor equals: 3.
-	self assert: settings quality equals: 'asynchronous'.
 	self assert: settings version equals: 0
 ]
 
@@ -104,13 +102,9 @@ RZReplicationSettingsTest >> testWhatIsWrittenIsReadAgain [
 	RZReplicationSettings new
 		pool: 'paid';
 		targetPool: 'free';
-		replicationFactor: 2;
-		quality: 'synchronous';
 		writeIn: directory.
 	settings := RZReplicationSettings in: directory.
 	self assert: settings pool equals: 'paid'.
 	self assert: settings targetPool equals: 'free'.
-	self assert: settings replicationFactor equals: 2.
-	self assert: settings quality equals: 'synchronous'.
 	self assert: settings version equals: 1
 ]

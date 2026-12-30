@@ -1,7 +1,7 @@
 "
-What is settled about one key and travels with its data: the #pool it belongs to, the #targetPool while it is being moved to another, its #replicationFactor and #quality, and a #version that counts every change, so that of two copies the higher one is the newer.
+What is settled about one key and travels with its data: the #pool it belongs to, the #targetPool while it is being moved to another, and a #version that counts every change, so that of two copies the higher one is the newer.
 
-The settings live in a small STON file, #fileName, in the directory the application names for the key. They are read without opening what else lies there (#in:), and a directory without the file answers the defaults: no pool, which is the pool of the machines that name none, three copies, written asynchronously, version 0. So nothing needs a file until it differs from the default.
+The settings live in a small STON file, #fileName, in the directory the application names for the key. They are read without opening what else lies there (#in:), and a directory without the file answers the defaults: no pool, which is the pool of the machines that name none, and version 0. So nothing needs a file until it differs from the default.
 
 #writeIn: counts the version up and replaces the file in one step: it writes a file beside it and renames that over the old one, so a reader sees the old settings or the new ones and never half of either. Only the image that holds the key writes, so the file has one writer.
 
@@ -13,24 +13,12 @@ Class {
 	#instVars : [
 		'pool',
 		'targetPool',
-		'replicationFactor',
-		'quality',
 		'version',
 		'properties'
 	],
 	#category : 'Rhizome-Core',
 	#package : 'Rhizome-Core'
 }
-
-{ #category : 'defaults' }
-RZReplicationSettings class >> defaultQuality [
-	^ 'asynchronous'
-]
-
-{ #category : 'defaults' }
-RZReplicationSettings class >> defaultReplicationFactor [
-	^ 3
-]
 
 { #category : 'accessing' }
 RZReplicationSettings class >> fileName [
@@ -71,10 +59,7 @@ RZReplicationSettings >> asDictionary [
 	dictionary := OrderedDictionary new.
 	pool ifNotNil: [ dictionary at: 'pool' put: pool ].
 	targetPool ifNotNil: [ dictionary at: 'targetPool' put: targetPool ].
-	dictionary
-		at: 'replicationFactor' put: replicationFactor;
-		at: 'quality' put: quality;
-		at: 'version' put: version.
+	dictionary at: 'version' put: version.
 	properties keysAndValuesDo: [ :key :value |
 		dictionary at: key put: value ].
 	^ dictionary
@@ -83,8 +68,6 @@ RZReplicationSettings >> asDictionary [
 { #category : 'initialization' }
 RZReplicationSettings >> initialize [
 	super initialize.
-	replicationFactor := self class defaultReplicationFactor.
-	quality := self class defaultQuality.
 	version := 0.
 	properties := OrderedDictionary new
 ]
@@ -126,26 +109,6 @@ RZReplicationSettings >> properties [
 	^ properties
 ]
 
-{ #category : 'accessing' }
-RZReplicationSettings >> quality [
-	^ quality
-]
-
-{ #category : 'accessing' }
-RZReplicationSettings >> quality: aString [
-	quality := aString
-]
-
-{ #category : 'accessing' }
-RZReplicationSettings >> replicationFactor [
-	^ replicationFactor
-]
-
-{ #category : 'accessing' }
-RZReplicationSettings >> replicationFactor: anInteger [
-	replicationFactor := anInteger
-]
-
 { #category : 'private' }
 RZReplicationSettings >> setProperties: aDictionary [
 	| rest |
@@ -155,12 +118,6 @@ RZReplicationSettings >> setProperties: aDictionary [
 	pool := self poolNameFrom: (rest removeKey: 'pool' ifAbsent: [ nil ]).
 	targetPool := self poolNameFrom:
 		              (rest removeKey: 'targetPool' ifAbsent: [ nil ]).
-	replicationFactor := rest
-		                     removeKey: 'replicationFactor'
-		                     ifAbsent: [ self class defaultReplicationFactor ].
-	quality := rest
-		           removeKey: 'quality'
-		           ifAbsent: [ self class defaultQuality ].
 	version := rest removeKey: 'version' ifAbsent: [ 0 ].
 	properties := rest
 ]
